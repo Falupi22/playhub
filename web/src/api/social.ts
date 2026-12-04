@@ -1,0 +1,187 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./http";
+import type { DirectMessage, FriendsView, Party, PartyMessage, Relation, SearchResult } from "./types";
+
+export const socialKeys = {
+  friends: ["friends"] as const,
+  parties: ["parties"] as const,
+  dm: (friendId: string) => ["dm", friendId] as const,
+  party: (partyId: string) => ["party-messages", partyId] as const,
+};
+
+export function useFriends(enabled = true) {
+  return useQuery({ queryKey: socialKeys.friends, queryFn: () => api<FriendsView>("/api/friends"), enabled, staleTime: 30_000 });
+}
+
+export function useParties(enabled = true) {
+  return useQuery({ queryKey: socialKeys.parties, queryFn: () => api<Party[]>("/api/parties"), enabled, staleTime: 30_000 });
+}
+
+export function usePlayerSearch(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: ["player-search", term],
+    queryFn: () => api<SearchResult[]>(`/api/users/search?q=${encodeURIComponent(term)}`),
+    enabled: term.length >= 2,
+    staleTime: 10_000,
+  });
+}
+
+function useInvalidateSocial() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: socialKeys.friends });
+    void qc.invalidateQueries({ queryKey: ["player-search"] });
+  };
+}
+
+export function useSendFriendRequest() {
+  const done = useInvalidateSocial();
+  return useMutation({
+    mutationFn: (userId: string) => api<{ relation: Relation }>("/api/friends/requests", { method: "POST", json: { userId } }),
+    onSuccess: done,
+  });
+}
+
+export function useAcceptFriend() {
+  const done = useInvalidateSocial();
+  return useMutation({
+    mutationFn: (userId: string) => api<{ relation: Relation }>(`/api/friends/requests/${userId}/accept`, { method: "POST" }),
+    onSuccess: done,
+  });
+}
+
+/** Decline, cancel or unfriend. */
+export function useRemoveFriend() {
+  const done = useInvalidateSocial();
+  return useMutation({
+    mutationFn: (userId: string) => api<void>(`/api/friends/${userId}`, { method: "DELETE" }),
+    onSuccess: done,
+  });
+}
+
+export function useConversation(friendId: string | null) {
+  return useQuery({
+    queryKey: socialKeys.dm(friendId ?? ""),
+    queryFn: () => api<DirectMessage[]>(`/api/friends/${friendId}/messages`),
+    enabled: friendId !== null,
+  });
+}
+
+export function useSendDirect(friendId: string) {
+  return useMutation({
+    mutationFn: (text: string) => api<DirectMessage>(`/api/friends/${friendId}/messages`, { method: "POST", json: { text } }),
+  });
+}
+
+export function markDirectRead(friendId: string) {
+  return api<void>(`/api/friends/${friendId}/read`, { method: "POST" });
+}
+
+export function usePartyMessages(partyId: string | null) {
+  return useQuery({
+    queryKey: socialKeys.party(partyId ?? ""),
+    queryFn: () => api<PartyMessage[]>(`/api/parties/${partyId}/messages`),
+    enabled: partyId !== null,
+  });
+}
+
+export function useSendPartyMessage(partyId: string) {
+  return useMutation({
+    mutationFn: (text: string) => api<PartyMessage>(`/api/parties/${partyId}/messages`, { method: "POST", json: { text } }),
+  });
+}
+
+export function markPartyRead(partyId: string) {
+  return api<void>(`/api/parties/${partyId}/read`, { method: "POST" });
+}
+
+export function useCreateParty() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; memberIds: string[] }) => api<{ id: string }>("/api/parties", { method: "POST", json: body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: socialKeys.parties }),
+  });
+}
+
+export function useRenameParty() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => api<void>(`/api/parties/${id}`, { method: "PATCH", json: { name } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: socialKeys.parties }),
+  });
+}
+
+export function useAddPartyMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, userId }: { id: string; userId: string }) => api<void>(`/api/parties/${id}/members`, { method: "POST", json: { userId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: socialKeys.parties }),
+  });
+}
+
+/** Leave (userId = me) or remove a member (leader only). */
+export function useRemovePartyMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, userId }: { id: string; userId: string }) => api<void>(`/api/parties/${id}/members/${userId}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: socialKeys.parties }),
+  });
+}
+
+export function useInvite() {
+  return useMutation({
+    mutationFn: (body: { userIds?: string[]; partyId?: string }) => api<{ delivered: number }>("/api/invites", { method: "POST", json: body }),
+  });
+}
+
+export interface LiveStats {
+  online: number;
+  rooms: number;
+  playing: Record<string, number>;
+}
+
+export function useLive() {
+  return useQuery({ queryKey: ["live"], queryFn: () => api<LiveStats>("/api/live"), refetchInterval: 20_000, staleTime: 10_000 });
+}
+
+export function useSendContact() {
+  return useMutation({
+    mutationFn: (body: { name: string; email: string; subject: string; message: string; website: string }) =>
+      api<void>("/api/contact", { method: "POST", json: body }),
+  });
+}
+
+export interface ContactItem {
+  id: number;
+  name: string;
+  email: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+  read: boolean;
+  signedIn: boolean;
+}
+
+export function useInbox(page: number) {
+  return useQuery({
+    queryKey: ["inbox", page],
+    queryFn: () => api<{ total: number; unread: number; page: number; pageSize: number; items: ContactItem[] }>(`/api/admin/contact?page=${page}`),
+  });
+}
+
+export function useMarkContactRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/api/admin/contact/${id}/read`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
+  });
+}
+
+export function useDeleteContact() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/api/admin/contact/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
+  });
+}

@@ -1,0 +1,11 @@
+.env
+backups/
+**/bin/
+**/obj/
+**/node_modules/
+web/dist/
+*.log
+.vs/
+.vscode/
+server/src/PlayHub.Api/wwwroot/
+*.tsbuildinfo

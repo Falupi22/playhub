@@ -1,0 +1,73 @@
+# Production-style single-host deployment: app + Postgres + nightly backups.
+#   cp .env.example .env   # fill in secrets
+#   docker compose up -d --build
+# Put a TLS-terminating reverse proxy (Caddy, nginx, or your PaaS) in front of port 8080.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the app reach Ollama on the host (Linux; built in on Docker Desktop)
+    environment:
+      ConnectionStrings__Default: "Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      DataProtection__KeysPath: /data/keys
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - keys:/data/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.0\r\n\r\n\" >&3 && grep -q Healthy <&3'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-3}
+    volumes:
+      - ./ops/backup:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Only needed when running more than one `app` instance (see docs/ARCHITECTURE.md → Scaling).
+  #   docker compose --profile scale up -d   and set ConnectionStrings__Redis=redis:6379
+  redis:
+    image: redis:7-alpine
+    profiles: ["scale"]
+    restart: unless-stopped
+
+volumes:
+  db:
+  keys:

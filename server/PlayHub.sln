@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{C376F2E8-5B31-414D-B8E6-F92A9858A6B1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlayHub.Api", "src\PlayHub.Api\PlayHub.Api.csproj", "{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{BC7BF25C-24CC-4DCB-90A8-CE0EB628E09E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlayHub.Tests", "tests\PlayHub.Tests\PlayHub.Tests.csproj", "{E3972FDA-965A-4F38-A760-BE7E0342CBD1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E3972FDA-965A-4F38-A760-BE7E0342CBD1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E3972FDA-965A-4F38-A760-BE7E0342CBD1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E3972FDA-965A-4F38-A760-BE7E0342CBD1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E3972FDA-965A-4F38-A760-BE7E0342CBD1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F4ADB44A-29A0-4654-95B0-1DBFD43CE5A8} = {C376F2E8-5B31-414D-B8E6-F92A9858A6B1}
+		{E3972FDA-965A-4F38-A760-BE7E0342CBD1} = {BC7BF25C-24CC-4DCB-90A8-CE0EB628E09E}
+	EndGlobalSection
+EndGlobal

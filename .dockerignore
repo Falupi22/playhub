@@ -1,0 +1,11 @@
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/.vs
+**/.vscode
+**/*.log
+.git
+.env
+backups
+server/tests
