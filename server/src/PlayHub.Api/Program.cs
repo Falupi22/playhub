@@ -28,12 +28,10 @@ builder.Services.AddOptions<ContactOptions>().Bind(config.GetSection(ContactOpti
 
 var dbOptions = config.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var authOptions = config.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
-var connectionString = config.GetConnectionString("Default");
-// PaaS hosts such as Railway hand out the database as DATABASE_URL (postgresql://user:pass@host:port/db).
-if (string.IsNullOrWhiteSpace(connectionString) && config["DATABASE_URL"] is { Length: > 0 } databaseUrl)
-    connectionString = DatabaseUrl.ToNpgsql(databaseUrl);
-if (string.IsNullOrWhiteSpace(connectionString))
-    throw new InvalidOperationException("ConnectionStrings:Default (or DATABASE_URL) is required (see .env.example).");
+// ConnectionStrings:Default, or what PaaS hosts such as Railway provide: DATABASE_URL / DATABASE_PRIVATE_URL
+// (postgresql://user:pass@host:port/db) or the PGHOST/PGUSER/PGPASSWORD/PGDATABASE/PGPORT variables.
+var connectionString = DatabaseUrl.Resolve(config)
+    ?? throw new InvalidOperationException(DatabaseUrl.MissingMessage(config));
 
 // PaaS hosts tell the app which port to listen on.
 if (config["PORT"] is { Length: > 0 } port && int.TryParse(port, out var portNumber))
