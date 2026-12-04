@@ -52,7 +52,7 @@ const NOT_AI = [
 
 export function AboutPage() {
   return (
-    <Stack maw={900} gap="xl">
+    <Stack maw={900} w="100%" mx="auto" gap="xl">
       <Stack gap="xs">
         <Title order={1}>About PlayHub</Title>
         <Text size="lg" c="dimmed">

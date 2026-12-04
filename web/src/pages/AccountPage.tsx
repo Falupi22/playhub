@@ -19,7 +19,7 @@ export function AccountPage() {
   if (!me) return null;
 
   return (
-    <Stack maw={640}>
+    <Stack maw={640} w="100%" mx="auto">
       <Title order={1}>Account & privacy</Title>
 
       <Card padding="lg">
