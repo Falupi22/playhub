@@ -310,6 +310,7 @@ function Footer() {
           <FooterLink to="/privacy">Privacy</FooterLink>
           <FooterLink to="/terms">Terms</FooterLink>
           <FooterLink to="/cookies">Cookies</FooterLink>
+          <FooterLink to="/accessibility">Accessibility</FooterLink>
         </FooterColumn>
       </SimpleGrid>
       <Box mt="xl">

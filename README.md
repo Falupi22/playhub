@@ -107,7 +107,7 @@ Register the OAuth redirect URIs as `https://<your-domain>/signin-google`, `/sig
 For **Railway**, see the Railway section of [docs/OPERATIONS.md](docs/OPERATIONS.md) (`railway.json` is included).
 Recovery, backups and retention are described in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-Before going public, fill in `web/src/legal/site.ts` (operator name, contact email, country) and have the legal pages reviewed.
+The legal pages (Privacy, Terms, Cookies, Accessibility) take the operator, contact email, country and minimum age from `web/src/legal/site.ts`. Update them there, and have the pages reviewed by a lawyer before the site serves a real audience.
 
 ## Quality checks
 

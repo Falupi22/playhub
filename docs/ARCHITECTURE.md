@@ -174,4 +174,4 @@ explanation is rejected unless it names the suggested first move. Coach requests
 - Social: no blocking/reporting of a specific player, no message editing or deletion, no read receipts in parties,
   no pagination UI for long histories (the API supports `before=`). Online status is per instance.
 - 20 Questions and Story Duel have no profanity filter; the judge sees whatever players write.
-- Legal pages are templates: fill in `web/src/legal/site.ts` and have them reviewed.
+- Legal pages are filled in from `web/src/legal/site.ts` but have not been reviewed by a lawyer.

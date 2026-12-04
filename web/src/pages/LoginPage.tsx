@@ -3,6 +3,7 @@ import { IconBrandGithub, IconBrandGoogle, IconBrandWindows, IconInfoCircle } fr
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useDevLogin, useMe, useProviders } from "../api/queries";
+import { SITE } from "../legal/site";
 
 const ICONS: Record<string, React.ReactNode> = {
   google: <IconBrandGoogle size={18} />,
@@ -94,7 +95,7 @@ export function LoginPage() {
           )}
 
           <Text size="xs" c="dimmed">
-            By signing in you agree to the{" "}
+            By signing in you confirm you are {SITE.minimumAge} or older and agree to the{" "}
             <Anchor component={Link} to="/terms" size="xs">
               Terms
             </Anchor>{" "}

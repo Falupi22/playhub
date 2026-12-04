@@ -18,6 +18,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { PrivacyPage } from "./legal/PrivacyPage";
 import { TermsPage } from "./legal/TermsPage";
 import { CookiesPage } from "./legal/CookiesPage";
+import { AccessibilityPage } from "./legal/AccessibilityPage";
 
 export function App() {
   useGameConnection();
@@ -29,6 +30,7 @@ export function App() {
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="cookies" element={<CookiesPage />} />
+        <Route path="accessibility" element={<AccessibilityPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="contact" element={<ContactPage />} />
         <Route element={<RequireAuth />}>

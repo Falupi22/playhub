@@ -35,6 +35,9 @@ export function PrivacyPage() {
           <b>Contact form</b>: the name, email, subject and message you send, so the operator can reply.
         </li>
         <li>
+          <b>Moderation</b>: bans and other admin actions, with the reason, so decisions can be reviewed.
+        </li>
+        <li>
           <b>AI features.</b> Some text is sent to an AI model: Bingo themes you type (to generate words), the Backgammon position when you
           ask the coach for a hint, chat messages in which you mention a bot by name (so it can reply), and the questions, guesses and story
           lines you write in 20 Questions and Story Duel. Your name and account details are
@@ -52,15 +55,36 @@ export function PrivacyPage() {
         <li>To sign you in and keep you signed in (necessary to provide the service).</li>
         <li>To run games, show leaderboards, game history and your personal statistics.</li>
         <li>To keep the community safe: moderation, banning abusive accounts, preventing abuse and fixing errors.</li>
+        <li>To answer your messages.</li>
+        <li>To check and improve the AI features (quality, cost and safety), using the AI log described above.</li>
       </ul>
+      <p>
+        We use your data to provide the service you sign up for, and for our legitimate interest in keeping it safe and working well. You can
+        stop at any time by deleting your account.
+      </p>
       <p>We do not sell your data, show ads, or use third-party analytics or tracking.</p>
 
       <h2>Who else processes it</h2>
+      <p>These services handle data for us, only for the purposes above:</p>
       <ul>
-        <li>Your chosen sign-in provider (Google, Microsoft or GitHub), under their own privacy policies.</li>
-        <li>Our hosting provider, which stores the database and server logs.</li>
-        <li>Anthropic, for the AI features above when the site uses Claude as its AI model.</li>
+        <li>
+          <b>Railway</b> (United States): hosts the site, the database, server logs and backups.
+        </li>
+        <li>
+          <b>Anthropic</b> (United States): runs the AI model (Claude) for the AI features. Under its commercial terms, Anthropic does not use this data to train its
+          models.
+        </li>
+        <li>
+          <b>Your sign-in provider</b>, Google, Microsoft or GitHub, signs you in under its own privacy policy.
+        </li>
+        <li>
+          <b>Resend</b> (United States), if enabled: emails the operator when someone sends the contact form.
+        </li>
       </ul>
+      <p>
+        These services are outside Israel and the European Union, so your data is transferred to the United States. We use providers that
+        commit to protect it under their data processing terms. We never sell your data.
+      </p>
 
       <h2>How long we keep it</h2>
       <ul>
@@ -87,13 +111,23 @@ export function PrivacyPage() {
           30 days.
         </li>
         <li>
-          Depending on where you live, you may have further rights (for example to object or to complain to a data protection authority).
-          Contact us to exercise them.
+          Depending on where you live, you may have further rights (for example to object or to complain to a data protection authority:
+          in Israel the Privacy Protection Authority, in the EU your local authority). Contact us to exercise them; we answer within 30
+          days.
         </li>
       </ul>
 
-      <h2>Children</h2>
-      <p>{SITE.name} is not directed at children under 13, and we do not knowingly collect their data.</p>
+      <h2>Minimum age</h2>
+      <p>
+        You must be at least {SITE.minimumAge} to use {SITE.name}, because players chat with each other. We do not knowingly collect data
+        from younger children; if you think a child has an account, contact us and we will delete it.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        Data is sent over encrypted connections (HTTPS), access to the admin area is limited, and we keep only what the site needs. If a
+        data breach puts your data at risk, we will tell you and the authorities as the law requires.
+      </p>
 
       <h2>Changes</h2>
       <p>We will update this page and its date when this policy changes. Significant changes will be announced on the site.</p>
