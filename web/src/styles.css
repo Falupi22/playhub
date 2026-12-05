@@ -310,7 +310,8 @@ h1, h2, h3, h4 {
   display: grid;
   gap: 6px;
   width: 100%;
-  max-width: 560px;
+  /* The card is square: keep it short enough that the BINGO! button fits on a laptop screen without scrolling. */
+  max-width: min(560px, max(260px, calc(100dvh - 380px)));
   margin-inline: auto;
 }
 
@@ -440,7 +441,9 @@ h1, h2, h3, h4 {
   --bg-gold: #fbbf24;
   --bg-green: #34d399;
   position: relative;
-  max-width: 780px;
+  /* Also limited by the screen height, so the dice and the Undo / Coach / End turn buttons stay in view on laptops.
+     The board is about 1.18 times as wide as it is tall; ~330px is the room header, score cards and buttons. */
+  max-width: min(780px, max(320px, calc((100dvh - 330px) * 1.18)));
   width: 100%;
   margin-inline: auto;
   padding: clamp(5px, 1.2vw, 10px);

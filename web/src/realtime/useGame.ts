@@ -26,3 +26,13 @@ export async function runAction<T>(action: () => Promise<T>): Promise<T | undefi
     return undefined;
   }
 }
+
+/**
+ * Opening or joining another room leaves the current one. If a game is running there, ask first,
+ * so it isn't forfeited (and counted as a loss) by surprise.
+ */
+export function confirmLeavingCurrentGame(): boolean {
+  const room = gameClient.getState().room;
+  if (room?.status !== "Playing") return true;
+  return window.confirm("You're in the middle of a game. Leave it (counts as a loss) and continue?");
+}

@@ -1,11 +1,13 @@
-import { Badge, Button, Checkbox, Group, Modal, ScrollArea, Stack, Text } from "@mantine/core";
+import { Badge, Button, Checkbox, Group, Menu, Modal, ScrollArea, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconUserPlus, IconUsersGroup } from "@tabler/icons-react";
+import { IconDeviceGamepad2, IconUserPlus, IconUsersGroup } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useFriends, useInvite, useParties } from "../api/social";
-import type { RoomSnapshot } from "../api/types";
+import { GAME_LABELS, GAME_TYPES, type GameType, type RoomSnapshot } from "../api/types";
+import { gameClient } from "../realtime/gameClient";
+import { confirmLeavingCurrentGame, runAction } from "../realtime/useGame";
 
 /** Invite online friends, or a whole party, into the room you are in. They get a toast with a Join button. */
 export function InviteButton({ room }: { room: RoomSnapshot }) {
@@ -92,5 +94,52 @@ export function InviteButton({ room }: { room: RoomSnapshot }) {
         </Stack>
       </Modal>
     </>
+  );
+}
+
+/**
+ * "Play together" from a friend or party chat: opens a room for the picked game, invites them, and takes you there,
+ * instead of making players find the room page and its Invite button themselves.
+ */
+export function PlayTogetherButton({ userIds, partyId, label = "Play together" }: { userIds?: string[]; partyId?: string; label?: string }) {
+  const invite = useInvite();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  async function start(gameType: GameType) {
+    if (!confirmLeavingCurrentGame()) return;
+    setBusy(true);
+    const room = await runAction(() => gameClient.createRoom(gameType, "", ""));
+    if (room) {
+      try {
+        const { delivered } = await invite.mutateAsync({ userIds, partyId });
+        notifications.show({
+          color: delivered > 0 ? "mint" : "gray",
+          message: delivered > 0 ? "Invite sent. They'll get a Join button." : "Room ready. Nobody is online right now: share the room code with them.",
+        });
+      } catch {
+        notifications.show({ color: "gray", message: "Room ready, but the invite didn't go through. Use the Invite button in the room." });
+      }
+      navigate(`/room/${room.code}`);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <Button size="xs" variant="light" leftSection={<IconDeviceGamepad2 size={16} />} loading={busy}>
+          {label}
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>Open a room and invite</Menu.Label>
+        {GAME_TYPES.map((g) => (
+          <Menu.Item key={g} onClick={() => void start(g)}>
+            {GAME_LABELS[g]}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }

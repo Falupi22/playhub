@@ -30,7 +30,8 @@ public sealed record BotChatRequest(string RoomCode, Guid? BotId, BotEvent Event
 }
 
 /// <summary>What the worker needs to write one line, captured under the room lock.</summary>
-public sealed record BotChatContext(PlayerRef Bot, BotPersona Persona, string GameLabel);
+/// <param name="Setting">What kind of game this is and who else is in it, e.g. "a word Bingo game (theme: Ocean) with 3 other players".</param>
+public sealed record BotChatContext(PlayerRef Bot, BotPersona Persona, string GameLabel, string? Setting = null);
 
 /// <summary>Bot chat requests wait here so game play never waits for the AI model.</summary>
 public sealed class BotChatQueue
@@ -98,10 +99,13 @@ public sealed partial class BotChatWorker(BotChatQueue queue, RoomService rooms,
 
     public static string SystemPrompt(BotChatContext c) =>
         $"You are {c.Persona.Name}, a computer-controlled player in a casual online {c.GameLabel} room. " +
+        (c.Setting is null ? "" : $"The room: {c.Setting}. ") +
         $"Personality: {c.Persona.Personality}. " +
-        "Write ONE short chat message (at most 15 words) for the situation you are given. " +
+        "Write ONE short chat message (at most 15 words) for the situation you are given, the way a relaxed player types in a game chat: " +
+        "normal punctuation, natural and specific to this game. Don't introduce yourself or announce that you are a bot (your name already shows), " +
+        "and only talk to \"everyone\" if there are several other players. " +
         "Plain text only: no quotes, no hashtags, no stage directions. Family-friendly and good-natured. " +
-        "You may say you are a bot, never claim to be human.";
+        "If asked, you may say you are a bot; never claim to be human.";
 
     // Player text is quoted as data; the bot only ever posts a short line back into the same room.
     public static string UserPrompt(BotChatRequest r) => r.Event switch

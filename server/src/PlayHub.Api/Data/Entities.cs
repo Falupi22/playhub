@@ -60,6 +60,8 @@ public static class GameTypes
     public static bool IsValid(string? value) => value is Bingo or TicTacToe or Backgammon or TwentyQuestions or StoryDuel;
     /// <summary>Games hosted by the AI model: playable alone, no bots, need the model to be on.</summary>
     public static bool IsAiHosted(string value) => value is TwentyQuestions or StoryDuel;
+    /// <summary>Games of skill, where a bot can be easy, medium or hard. Bingo is luck, so its bots have no level.</summary>
+    public static bool HasBotDifficulty(string value) => value is TicTacToe or Backgammon;
     /// <summary>Games played by exactly two players (bots included).</summary>
     public static bool IsTwoPlayer(string value) => value is TicTacToe or Backgammon;
 }

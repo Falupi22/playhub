@@ -170,6 +170,17 @@ export function useInbox(page: number) {
   });
 }
 
+export function useContactEmail() {
+  return useQuery({
+    queryKey: ["inbox", "email"],
+    queryFn: () => api<{ enabled: boolean; to: string | null; from: string; missing: string[] }>("/api/admin/contact/email"),
+  });
+}
+
+export function useTestContactEmail() {
+  return useMutation({ mutationFn: () => api<{ sent: boolean; to: string }>("/api/admin/contact/email/test", { method: "POST" }) });
+}
+
 export function useMarkContactRead() {
   const qc = useQueryClient();
   return useMutation({

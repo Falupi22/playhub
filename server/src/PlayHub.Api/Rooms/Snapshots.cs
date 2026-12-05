@@ -1,3 +1,4 @@
+using PlayHub.Api.Data;
 using PlayHub.Api.Games.AiGames;
 using PlayHub.Api.Games.Backgammon;
 using PlayHub.Api.Games.Bingo;
@@ -112,7 +113,7 @@ public static class SnapshotBuilder
         room.LeaderId,
         room.Status,
         room.MaxPlayers,
-        room.Members.Select(m => new MemberDto(m.UserId, m.DisplayName, m.UserId == room.LeaderId, m.Connected, m.IsBot, m.Bot?.Difficulty)).ToList(),
+        room.Members.Select(m => new MemberDto(m.UserId, m.DisplayName, m.UserId == room.LeaderId, m.Connected, m.IsBot, GameTypes.HasBotDifficulty(room.GameType) ? m.Bot?.Difficulty : null)).ToList(),
         room.GameType == Data.GameTypes.Bingo ? BuildBingo(room, viewer) : null,
         room.GameType == Data.GameTypes.TicTacToe ? BuildTicTacToe(room) : null,
         room.GameType == Data.GameTypes.Backgammon ? BuildBackgammon(room, viewer) : null,

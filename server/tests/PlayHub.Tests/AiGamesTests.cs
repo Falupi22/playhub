@@ -133,6 +133,14 @@ public class AiGamesTests(AiGamesFactory factory) : IClassFixture<AiGamesFactory
         await tal.Hub.InvokeAsync("TwentyQGuess", "definitely not this");
         var guessed = await tal.WaitForSnapshotAsync(s => s.GetProperty("twentyQ").GetProperty("game").GetProperty("questionsLeft").GetInt32() == 18);
         Assert.False(guessed.GetProperty("twentyQ").GetProperty("game").GetProperty("log")[1].GetProperty("correct").GetBoolean());
+
+        // Giving up ends the round and reveals the answer.
+        await tal.Hub.InvokeAsync("TwentyQGiveUp");
+        var over = await tal.WaitForSnapshotAsync(s => s.GetProperty("status").GetString() == "Finished");
+        var final = over.GetProperty("twentyQ").GetProperty("game");
+        Assert.True(final.GetProperty("isOver").GetBoolean());
+        Assert.Equal(JsonValueKind.String, final.GetProperty("secret").ValueKind);
+        await Assert.ThrowsAsync<HubException>(() => tal.Hub.InvokeAsync("TwentyQGiveUp"));
     }
 
     [Fact]

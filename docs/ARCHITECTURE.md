@@ -41,8 +41,8 @@ which are applied automatically on start-up (`Database:MigrateOnStartup`).
 ## Real-time protocol (`/hubs/game`)
 
 Client → server: `CreateRoom`, `JoinRoom(code, password)`, `LeaveRoom`, `SendChat`, `Kick`, `StartGame`, `BackToLobby`,
-`UpdateBingoSettings`, `MarkCell`, `ClaimBingo`, `UpdateTicTacToeSettings`, `PlayMove`, `NextRound`, `AddBot(difficulty)`,
-`BackgammonRoll`, `BackgammonMove(from, die)`, `BackgammonUndo`, `BackgammonEndTurn`, `BackgammonNextGame`, `BackgammonHint`.
+`UpdateBingoSettings`, `MarkCell`, `ClaimBingo`, `UpdateTicTacToeSettings`, `PlayMove`, `NextRound`, `AddBot(difficulty)`, `SetBotDifficulty(botId, difficulty)`,
+`BackgammonRoll`, `BackgammonMove(from, die)`, `BackgammonUndo`, `BackgammonEndTurn`, `BackgammonNextGame`, `BackgammonHint`, `TwentyQAsk`, `TwentyQGuess`, `TwentyQGiveUp`.
 Rule violations come back as `HubException` messages that are safe to show to the user.
 
 Server → client: `RoomUpdated(snapshot)` (has a `version`, and clients drop older ones), `ChatMessage`, `LeftRoom({code, reason})`.
@@ -110,7 +110,9 @@ the background, through the gateway (logged, counted against the cap), optionall
 
 - A bot is a room member with a `BotState` (difficulty, persona). It has no connection; `BotDriver` ticks every
   `Game:BotTickMilliseconds` and bots act through the same `RoomService` methods as humans, so the same rules apply.
-- Decisions are plain algorithms (no training): Bingo = mark/claim reaction times by difficulty; Tic Tac Toe = minimax on
+- Bot levels only exist in games of skill (`GameTypes.HasBotDifficulty`: Tic Tac Toe, Backgammon); a level is read on
+  the bot's next move, so the leader can change it mid-game. Bingo bots have no level.
+- Decisions are plain algorithms (no training): Bingo = human-like mark/claim reaction times; Tic Tac Toe = minimax on
   3×3 (Hard), threat-window scoring otherwise, with deliberate mistakes on Easy/Medium; Backgammon = enumerate every
   legal play and score it (pips, made points, primes, blot risk, hits, bearing off), with randomness on Easy/Medium.
 - Chat: game events and mentions go to a bounded `BotChatQueue`; `BotChatWorker` asks the model for one short line in the

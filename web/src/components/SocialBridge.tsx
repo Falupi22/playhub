@@ -7,6 +7,7 @@ import { socialKeys } from "../api/social";
 import { GAME_LABELS, type DirectMessage, type GameInvite, type PartyMessage } from "../api/types";
 import { GAME_META, gameVars } from "../games/meta";
 import { gameClient } from "../realtime/gameClient";
+import { confirmLeavingCurrentGame } from "../realtime/useGame";
 
 /**
  * Turns the server's social pushes into cache updates and toasts: new private and party messages appear instantly,
@@ -22,7 +23,11 @@ export function SocialBridge({ meId }: { meId: string }) {
 
   useEffect(() => {
     const offs = [
-      gameClient.on("FriendsChanged", () => void qc.invalidateQueries({ queryKey: socialKeys.friends })),
+      gameClient.on("FriendsChanged", () => {
+        void qc.invalidateQueries({ queryKey: socialKeys.friends });
+        // Search results show "Requested" / "Friends": refresh them too when a request is accepted or cancelled.
+        void qc.invalidateQueries({ queryKey: ["player-search"] });
+      }),
       gameClient.on("PartiesChanged", () => void qc.invalidateQueries({ queryKey: socialKeys.parties })),
 
       gameClient.on<DirectMessage>("DirectMessage", (m) => {
@@ -67,6 +72,7 @@ export function SocialBridge({ meId }: { meId: string }) {
                   size="xs"
                   color={meta.color}
                   onClick={() => {
+                    if (!confirmLeavingCurrentGame()) return;
                     notifications.hide(id);
                     navigate(`/room/${invite.code}`);
                   }}

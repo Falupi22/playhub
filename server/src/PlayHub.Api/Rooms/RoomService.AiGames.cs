@@ -109,6 +109,30 @@ public sealed partial class RoomService
         await PublishAsync(room);
     }
 
+    /// <summary>The leader ends the round and the secret is revealed.</summary>
+    public async Task TwentyQGiveUpAsync(PlayerRef user)
+    {
+        var room = RequireRoom(user.Id);
+        ChatMessage notice;
+        lock (room.Gate)
+        {
+            var game = room.TwentyQ ?? throw new HubException("No game of 20 Questions is running.");
+            if (room.LeaderId != user.Id) throw new HubException("Only the room leader can give up.");
+            try
+            {
+                game.GiveUp();
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new HubException(ex.Message);
+            }
+            notice = FinishTwentyQ(room, game);
+            room.Touch();
+        }
+        await BroadcastChatAsync(room, notice);
+        await PublishAsync(room);
+    }
+
     /// <summary>Must hold room.Gate.</summary>
     private ChatMessage FinishTwentyQ(Room room, TwentyQuestionsGame game)
     {
@@ -127,7 +151,9 @@ public sealed partial class RoomService
             participants));
         var text = game.WinnerId is { } w
             ? $"{game.Players.First(p => p.Id == w).Name} found it with {used} question{(used == 1 ? "" : "s")}: it was \"{game.Secret.Name}\"!"
-            : $"Out of questions! The AI wins this one. It was \"{game.Secret.Name}\".";
+            : game.GaveUp
+                ? $"Given up after {used} question{(used == 1 ? "" : "s")}. It was \"{game.Secret.Name}\"."
+                : $"Out of questions! The AI wins this one. It was \"{game.Secret.Name}\".";
         return room.AddChat(null, "PlayHub", text, system: true);
     }
 

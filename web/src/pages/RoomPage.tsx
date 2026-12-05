@@ -41,6 +41,7 @@ export function RoomPage() {
   const isMobile = useMediaQuery("(max-width: 62em)");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [needsPassword, setNeedsPassword] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [password, setPassword] = useState("");
   const attempted = useRef<string | null>(null);
 
@@ -112,6 +113,7 @@ export function RoomPage() {
   }
 
   async function leave() {
+    setConfirmLeave(false);
     const gameType = room!.gameType;
     await runAction(() => gameClient.leaveRoom());
     navigate(`/play/${gameType}`);
@@ -166,10 +168,23 @@ export function RoomPage() {
         </Stack>
         <Group gap="xs">
           <InviteButton room={room} />
-          <Button variant="default" leftSection={<IconDoorExit size={18} />} onClick={() => void leave()}>
+          <Button variant="default" leftSection={<IconDoorExit size={18} />} onClick={() => (room.status === "Playing" ? setConfirmLeave(true) : void leave())}>
             Leave room
           </Button>
         </Group>
+        <Modal opened={confirmLeave} onClose={() => setConfirmLeave(false)} title="Leave the game?" centered>
+          <Stack>
+            <Text size="sm">The game is still going. If you leave now, it counts as a loss (a forfeit) in your stats.</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setConfirmLeave(false)}>
+                Keep playing
+              </Button>
+              <Button color="red" onClick={() => void leave()}>
+                Leave anyway
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
       </Group>
 
       {isMobile ? (

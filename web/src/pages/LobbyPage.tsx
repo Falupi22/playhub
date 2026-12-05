@@ -19,7 +19,7 @@ import { useRooms } from "../api/queries";
 import { AI_GAMES, GAME_TYPES, type GameType, type RoomSummary } from "../api/types";
 import { GAME_META, gameVars } from "../games/meta";
 import { gameClient } from "../realtime/gameClient";
-import { runAction, useGameState } from "../realtime/useGame";
+import { confirmLeavingCurrentGame, runAction, useGameState } from "../realtime/useGame";
 
 export function LobbyPage() {
   const { gameType } = useParams();
@@ -40,6 +40,7 @@ function Lobby({ gameType }: { gameType: GameType }) {
   const connected = status === "connected";
 
   async function create() {
+    if (!confirmLeavingCurrentGame()) return;
     setPending(true);
     const created = await runAction(() => gameClient.createRoom(gameType, name.trim(), password));
     setPending(false);
@@ -54,6 +55,7 @@ function Lobby({ gameType }: { gameType: GameType }) {
    * AI-hosted games have no bots: the room starts straight away with the AI as host.
    */
   async function playBots() {
+    if (!confirmLeavingCurrentGame()) return;
     setPending(true);
     const created = await runAction(async () => {
       const r = await gameClient.createRoom(gameType, "", "");
@@ -71,6 +73,7 @@ function Lobby({ gameType }: { gameType: GameType }) {
   }
 
   async function join(code: string, pw: string | null) {
+    if (gameClient.getState().room?.code !== code.toUpperCase() && !confirmLeavingCurrentGame()) return;
     setPending(true);
     const joined = await runAction(() => gameClient.joinRoom(code, pw));
     setPending(false);
@@ -123,8 +126,8 @@ function Lobby({ gameType }: { gameType: GameType }) {
             {isAi
               ? "Opens a private room and starts right away. Friends can still join with the code."
               : gameType === "bingo"
-                ? "Creates a room with three bots. Add more or change their level in the room."
-                : "Starts a match against a medium bot right away. You can pick another level in the room."}
+                ? "Creates a room with three bots. Add more or invite friends in the room."
+                : "Starts a match against a medium bot right away. Click its level in the room to change it."}
           </Text>
         </Stack>
       </div>

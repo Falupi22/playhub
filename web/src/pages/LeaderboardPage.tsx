@@ -20,6 +20,8 @@ export function LeaderboardPage() {
             { label: "Bingo", value: "bingo" },
             { label: "Tic Tac Toe", value: "tictactoe" },
             { label: "Backgammon", value: "backgammon" },
+            { label: "20 Questions", value: "twentyq" },
+            { label: "Story Duel", value: "storyduel" },
           ]}
         />
         <SegmentedControl

@@ -111,6 +111,8 @@ public sealed class GameHub(RoomService rooms, ConnectionRegistry registry, User
 
     public async Task Kick(Guid userId) => await rooms.KickAsync(await MeAsync(), userId);
 
+    public async Task SetBotDifficulty(Guid botId, BotDifficulty difficulty) => await rooms.SetBotDifficultyAsync(await MeAsync(), botId, difficulty);
+
     public async Task StartGame() => await rooms.StartAsync(await MeAsync());
 
     public async Task BackToLobby() => await rooms.BackToLobbyAsync(await MeAsync());
@@ -121,6 +123,7 @@ public sealed class GameHub(RoomService rooms, ConnectionRegistry registry, User
     public async Task StorySubmit(string text) => await rooms.StorySubmitAsync(await MeAsync(), text);
     public async Task TwentyQAsk(string text) => await rooms.TwentyQAskAsync(await MeAsync(), text);
     public async Task TwentyQGuess(string text) => await rooms.TwentyQGuessAsync(await MeAsync(), text);
+    public async Task TwentyQGiveUp() => await rooms.TwentyQGiveUpAsync(await MeAsync());
 
     public async Task<bool> MarkCell(int index) => await rooms.BingoMarkAsync(await MeAsync(), index);
 

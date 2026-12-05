@@ -120,7 +120,12 @@ describe("BackgammonPanel", () => {
 
   it("asks to end the turn when there is no legal move", () => {
     renderPanel(room({ legalMoves: [] }));
-    expect(screen.getByText("No legal moves: end your turn")).toBeInTheDocument();
+    expect(screen.getByText("No legal moves with this roll: end your turn")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /End turn/ })).toBeEnabled();
+  });
+
+  it("says the turn is done once every die is used", () => {
+    renderPanel(room({ legalMoves: [], remaining: [], canUndo: true }));
+    expect(screen.getByText("Done: end your turn")).toBeInTheDocument();
   });
 });

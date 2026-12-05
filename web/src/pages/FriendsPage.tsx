@@ -42,6 +42,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../api/http";
+import { PlayTogetherButton } from "../components/InviteButton";
 import { useMe } from "../api/queries";
 import {
   markDirectRead,
@@ -422,18 +423,21 @@ function DirectChat({ friend, meId, onBack }: { friend: Friend; meId: string; on
             </Text>
           </div>
         </Group>
-        <Menu position="bottom-end">
-          <Menu.Target>
-            <ActionIcon variant="subtle" color="gray" aria-label="Friend options">
-              <IconDots size={18} />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item color="red" leftSection={<IconUserMinus size={16} />} onClick={() => setConfirm(true)}>
-              Remove friend
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        <Group gap="xs" wrap="nowrap">
+          <PlayTogetherButton userIds={[friend.id]} />
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label="Friend options">
+                <IconDots size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item color="red" leftSection={<IconUserMinus size={16} />} onClick={() => setConfirm(true)}>
+                Remove friend
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
       </Group>
       <ScrollArea h={420} viewportRef={viewport} type="auto" offsetScrollbars>
         <Stack gap={6} py="xs">
@@ -512,30 +516,37 @@ function PartyChat({ party, meId, onBack, onLeft }: { party: Party; meId: string
             </Text>
           </div>
         </Group>
-        <Menu position="bottom-end">
-          <Menu.Target>
-            <ActionIcon variant="subtle" color="gray" aria-label="Party options">
-              <IconDots size={18} />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {isOwner && (
-              <Menu.Item leftSection={<IconPencil size={16} />} onClick={() => setRenaming(true)}>
-                Rename
+        <Group gap="xs" wrap="nowrap">
+          <PlayTogetherButton partyId={party.id} label="Play as a party" />
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label="Party options">
+                <IconDots size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {isOwner && (
+                <Menu.Item leftSection={<IconPencil size={16} />} onClick={() => setRenaming(true)}>
+                  Rename
+                </Menu.Item>
+              )}
+              {addable.length > 0 && <Menu.Label>Add a friend</Menu.Label>}
+              {addable.slice(0, 8).map((f) => (
+                <Menu.Item key={f.id} leftSection={<IconUserPlus size={16} />} onClick={() => add.mutate({ id: party.id, userId: f.id }, { onError: fail })}>
+                  {f.name}
+                </Menu.Item>
+              ))}
+              <Menu.Divider />
+              <Menu.Item
+                color="red"
+                leftSection={<IconLogout size={16} />}
+                onClick={() => removeMember.mutate({ id: party.id, userId: meId }, { onError: fail, onSuccess: onLeft })}
+              >
+                Leave party
               </Menu.Item>
-            )}
-            {addable.length > 0 && <Menu.Label>Add a friend</Menu.Label>}
-            {addable.slice(0, 8).map((f) => (
-              <Menu.Item key={f.id} leftSection={<IconUserPlus size={16} />} onClick={() => add.mutate({ id: party.id, userId: f.id }, { onError: fail })}>
-                {f.name}
-              </Menu.Item>
-            ))}
-            <Menu.Divider />
-            <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => removeMember.mutate({ id: party.id, userId: meId }, { onError: fail, onSuccess: onLeft })}>
-              Leave party
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
       </Group>
 
       <Group gap={6}>
@@ -589,9 +600,6 @@ function PartyChat({ party, meId, onBack, onLeft }: { party: Party; meId: string
         </Stack>
       </ScrollArea>
       <Composer placeholder={`Message ${party.name}`} onSend={(t) => send.mutateAsync(t)} />
-      <Text size="xs" c="dimmed">
-        To play together, open a room and use its Invite button: you can invite the whole party at once.
-      </Text>
 
       <Modal opened={renaming} onClose={() => setRenaming(false)} title="Rename party" centered>
         <form

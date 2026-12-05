@@ -226,6 +226,25 @@ public sealed partial class RoomService(
         await RemoveMemberAsync(room, targetId, "You were removed from the room by the leader.");
     }
 
+    /// <summary>Changes a bot's level in a game of skill. It applies from the bot's next move.</summary>
+    public async Task SetBotDifficultyAsync(PlayerRef leader, Guid botId, BotDifficulty difficulty)
+    {
+        var room = RequireRoom(leader.Id);
+        ChatMessage message;
+        lock (room.Gate)
+        {
+            if (room.LeaderId != leader.Id) throw new HubException("Only the room leader can change a bot's level.");
+            if (!GameTypes.HasBotDifficulty(room.GameType)) throw new HubException("Bots have no level in this game.");
+            if (!Enum.IsDefined(difficulty)) throw new HubException("Unknown level.");
+            var bot = room.Member(botId)?.Bot ?? throw new HubException("That bot is not in the room.");
+            if (bot.Difficulty == difficulty) return;
+            bot.Difficulty = difficulty;
+            message = room.AddChat(null, "PlayHub", $"{bot.Persona.Name} is now {difficulty.ToString().ToLowerInvariant()}.", system: true);
+        }
+        await BroadcastChatAsync(room, message);
+        await PublishAsync(room);
+    }
+
     /// <summary>Used by admins (ban) and account deletion: removes the user from any room.</summary>
     public Task RemoveUserEverywhereAsync(Guid userId, string reason) => LeaveCurrentRoomAsync(userId, reason);
 
@@ -365,7 +384,9 @@ public sealed partial class RoomService(
             if (room.Members.Count >= room.MaxPlayers) throw new HubException("The room is full.");
             if (room.GameType == GameTypes.Bingo && room.Bots.Count() >= _options.MaxBingoBots)
                 throw new HubException($"A room can have at most {_options.MaxBingoBots} bots.");
-            if (!Enum.IsDefined(difficulty)) difficulty = BotDifficulty.Medium;
+            // Bingo is luck: every bot is the same standard bot there. Difficulty only matters in games of skill.
+            var hasDifficulty = GameTypes.HasBotDifficulty(room.GameType);
+            if (!hasDifficulty || !Enum.IsDefined(difficulty)) difficulty = BotDifficulty.Medium;
 
             var persona = BotPersonas.All
                 .Where(p => room.Members.All(m => !string.Equals(m.DisplayName, p.Name, StringComparison.OrdinalIgnoreCase)))
@@ -375,7 +396,9 @@ public sealed partial class RoomService(
             botId = Guid.NewGuid();
             room.Members.Add(new RoomMember { UserId = botId, DisplayName = persona.Name, Bot = new BotState { Difficulty = difficulty, Persona = persona } });
             _userRoom[botId] = room.Code;
-            message = room.AddChat(null, "PlayHub", $"{persona.Name} (bot, {difficulty.ToString().ToLowerInvariant()}) joined.", system: true);
+            message = room.AddChat(null, "PlayHub", hasDifficulty
+                ? $"{persona.Name} (bot, {difficulty.ToString().ToLowerInvariant()}) joined."
+                : $"{persona.Name} (bot) joined.", system: true);
         }
         botChat.Enqueue(new BotChatRequest(room.Code, botId, BotEvent.Joined));
         await BroadcastChatAsync(room, message);
@@ -412,7 +435,7 @@ public sealed partial class RoomService(
                 if (now < room.NextBotChatAt || Random.Shared.NextDouble() > chance) return null;
                 room.NextBotChatAt = now.AddSeconds(8);
             }
-            return new BotChatContext(new PlayerRef(bot.UserId, bot.DisplayName), bot.Bot.Persona, GameLabel(room.GameType));
+            return new BotChatContext(new PlayerRef(bot.UserId, bot.DisplayName), bot.Bot.Persona, GameLabel(room.GameType), DescribeForBot(room, bot.UserId));
         }
     }
 
@@ -426,6 +449,25 @@ public sealed partial class RoomService(
             message = room.AddChat(bot.Id, bot.Name, CleanText(text, MaxChatLength), aiInteractionId: aiInteractionId);
         }
         await BroadcastChatAsync(room, message);
+    }
+
+    /// <summary>Must hold room.Gate. The room as the bot should picture it, so its chat fits the game it is in.</summary>
+    private static string DescribeForBot(Room room, Guid botId)
+    {
+        var others = room.Members.Where(m => m.UserId != botId).Select(m => m.DisplayName).ToList();
+        var who = others.Count switch
+        {
+            0 => "nobody else is here yet",
+            1 => $"a one-on-one game against {others[0]}",
+            _ => $"{others.Count} other players: {string.Join(", ", others.Take(6))}",
+        };
+        return room.GameType switch
+        {
+            GameTypes.Bingo => $"word Bingo: players mark words on their cards as they are called (theme: {room.BingoSettings.Theme}, no numbers); {who}",
+            GameTypes.TicTacToe => $"Tic Tac Toe, {who}",
+            GameTypes.Backgammon => $"Backgammon, {who}",
+            _ => who,
+        };
     }
 
     private static string GameLabel(string gameType) => gameType switch

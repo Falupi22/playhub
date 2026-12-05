@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Group, Paper, ScrollArea, SegmentedControl, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
-import { IconCrown, IconPlayerPlay, IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
+import { IconCrown, IconFlag, IconPlayerPlay, IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import type { HostAnswer, RoomSnapshot, StoryGame, TwentyQGame } from "../api/types";
 import { AiFeedback } from "../components/AiFeedback";
@@ -79,6 +79,16 @@ export function TwentyQPanel({ room, meId }: { room: RoomSnapshot; meId: string 
   return <TwentyQBoard game={game} room={room} meId={meId} />;
 }
 
+/** A first question that fits the category, so the hint never asks "Is it alive?" about a pizza. */
+const STARTER_QUESTION: Record<string, string> = {
+  animal: "Does it live in water?",
+  food: "Is it sweet?",
+  job: "Do they work outdoors?",
+  object: "Can you hold it in one hand?",
+  "place or nature": "Is it man-made?",
+};
+const starterFor = (category: string) => STARTER_QUESTION[category] ?? "Is it bigger than a shoebox?";
+
 function TwentyQBoard({ game, room, meId }: { game: TwentyQGame; room: RoomSnapshot; meId: string }) {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"ask" | "guess">("ask");
@@ -143,7 +153,7 @@ function TwentyQBoard({ game, room, meId }: { game: TwentyQGame; room: RoomSnaps
         <Stack gap={8} pr="xs">
           {game.log.length === 0 && (
             <Text c="dimmed" ta="center" py="lg">
-              Ask the first question. Try “Is it alive?”
+              Ask the first question. Try “{starterFor(game.category)}”
             </Text>
           )}
           {game.log.map((e) => {
@@ -201,20 +211,32 @@ function TwentyQBoard({ game, room, meId }: { game: TwentyQGame; room: RoomSnaps
                 style={{ flex: 1 }}
                 value={text}
                 onChange={(e) => setText(e.currentTarget.value)}
-                placeholder={mode === "ask" ? "Is it bigger than a breadbox?" : "Is it… a giraffe?"}
+                placeholder={mode === "ask" ? starterFor(game.category) : "Your guess, in a word or two"}
                 maxLength={mode === "ask" ? 140 : 60}
                 aria-label={mode === "ask" ? "Your question" : "Your guess"}
-                disabled={game.thinking && mode === "ask"}
               />
               <Button type="submit" color="sky" rightSection={<IconSend size={16} />} disabled={!text.trim() || (game.thinking && mode === "ask")}>
                 {mode === "ask" ? "Ask" : "Guess"}
               </Button>
             </Group>
-            {mode === "guess" && (
+            <Group justify="space-between" gap="xs">
               <Text size="xs" c="dimmed">
-                A wrong guess costs one question.
+                {mode === "guess" ? "A wrong guess costs one question." : game.thinking ? "You can type your next question while the AI answers." : ""}
               </Text>
-            )}
+              {room.leaderId === meId && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-xs"
+                  leftSection={<IconFlag size={14} />}
+                  onClick={() => {
+                    if (window.confirm("Give up and see the answer? This round counts as not solved.")) void runAction(() => gameClient.twentyQGiveUp());
+                  }}
+                >
+                  Give up
+                </Button>
+              )}
+            </Group>
           </Stack>
         </form>
       )}
@@ -402,10 +424,14 @@ function StoryBoard({ game, room, meId }: { game: StoryGame; room: RoomSnapshot;
 
       {game.phase === "Judging" && <ThinkingDots label="The AI judge is reading every line…" />}
 
-      {(game.phase === "Results" || game.phase === "Over") && game.lastRound && (
+      {/* Stays visible while the next round is written: the results phase alone is only a few seconds. */}
+      {game.lastRound && game.phase !== "Judging" && (
         <Paper p="md" withBorder>
           <Group justify="space-between" mb="xs">
-            <Text fw={800}>Round {game.lastRound.round}: {winnerLine ? `${winnerLine.byAi ? "the AI" : winnerLine.author} wins` : "results"}</Text>
+            <Text fw={800}>
+              {game.phase === "Writing" ? "Last round" : `Round ${game.lastRound.round}`}:{" "}
+              {winnerLine ? `${winnerLine.byAi ? "the AI" : winnerLine.author} wins` : "results"}
+            </Text>
             {game.lastRound.aiInteractionId && <AiFeedback interactionId={game.lastRound.aiInteractionId} label="the judge's pick" />}
           </Group>
           <Stack gap={6}>
@@ -422,7 +448,9 @@ function StoryBoard({ game, room, meId }: { game: StoryGame; room: RoomSnapshot;
             ))}
           </Stack>
           <Text size="sm" c="dimmed" mt="xs" fs="italic">
-            {game.lastRound.judgedByAi ? `Judge: ${game.lastRound.reason}` : "The judge was unavailable, so a winner was drawn at random."}
+            {game.lastRound.judgedByAi
+              ? `Judge (sees the lines without names): ${game.lastRound.reason}`
+              : "The judge was unavailable, so a winner was drawn at random."}
           </Text>
         </Paper>
       )}

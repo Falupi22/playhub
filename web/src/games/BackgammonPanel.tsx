@@ -136,7 +136,15 @@ function Game({ match, meId, isLeader, matchOver }: { match: BackgammonMatch; me
   else if (match.phase === "Doubled")
     status = myDecision ? `${opp.name} doubles: play for ${match.cubeValue * 2} or give up ${match.cubeValue}?` : `Waiting for ${opp.name} to answer your double…`;
   else if (myTurn && match.phase === "Rolling") status = "Your turn: roll the dice";
-  else if (myTurn) status = legal.length === 0 ? "No legal moves: end your turn" : selected === null ? "Pick a checker to move" : "Pick where it goes";
+  else if (myTurn)
+    status =
+      legal.length > 0
+        ? selected === null
+          ? "Pick a checker to move"
+          : "Pick where it goes"
+        : match.remaining.length === 0 || match.canUndo
+          ? "Done: end your turn" // all dice used, or no further move after the ones made
+          : "No legal moves with this roll: end your turn";
   else status = `${opp.name} is ${match.phase === "Rolling" ? "about to roll" : "moving"}…`;
 
   const renderPoint = (point: number, top: boolean) => {
@@ -195,7 +203,8 @@ function Game({ match, meId, isLeader, matchOver }: { match: BackgammonMatch; me
               </Text>
             </Group>
             <Text size="xs" c="dimmed">
-              {p.pips} pips · {p.off}/15 off{p.bar > 0 ? ` · ${p.bar} on the bar` : ""}
+              {p.pips} pips · {p.off}/15 off
+              {p.bar > 0 ? ` · ${p.bar} on the bar` : ""}
             </Text>
           </Paper>
         ))}

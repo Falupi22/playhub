@@ -99,6 +99,7 @@ builder.Services.AddSingleton<GameResultQueue>();
 builder.Services.AddSingleton<RoomService>();
 builder.Services.AddScoped<PlayHub.Api.Social.SocialService>();
 builder.Services.AddHttpClient("resend", c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<ContactMailer>();
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddHostedService<GameResultWriter>();
 builder.Services.AddHostedService<RoomSweeper>();
@@ -144,6 +145,11 @@ builder.Services.AddRateLimiter(o =>
 var app = builder.Build();
 
 await DbInitializer.InitializeAsync(app.Services);
+
+// Say once at start-up whether contact messages are emailed, so a missing setting isn't a silent mystery.
+var mailer = app.Services.GetRequiredService<ContactMailer>();
+if (mailer.IsConfigured) app.Logger.LogInformation("Contact form emails go to {To} from {From}", mailer.NotifyEmail, mailer.FromEmail);
+else app.Logger.LogWarning("Contact form emails are off (missing {Missing}); messages only appear in Admin → Inbox", string.Join(", ", mailer.Missing));
 
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())

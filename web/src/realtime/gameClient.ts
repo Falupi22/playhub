@@ -187,6 +187,7 @@ export class GameClient {
   playMove = (row: number, col: number) => this.invoke<void>("PlayMove", row, col);
   nextRound = () => this.invoke<void>("NextRound");
   addBot = (difficulty: BotDifficulty) => this.invoke<void>("AddBot", difficulty);
+  setBotDifficulty = (botId: string, difficulty: BotDifficulty) => this.invoke<void>("SetBotDifficulty", botId, difficulty);
   bgRoll = () => this.invoke<void>("BackgammonRoll");
   bgMove = (from: number, die: number) => this.invoke<void>("BackgammonMove", from, die);
   bgDouble = () => this.invoke<void>("BackgammonDouble");
@@ -197,6 +198,7 @@ export class GameClient {
   bgHint = () => this.invoke<BgHint>("BackgammonHint");
   twentyQAsk = (text: string) => this.invoke<void>("TwentyQAsk", text);
   twentyQGuess = (text: string) => this.invoke<void>("TwentyQGuess", text);
+  twentyQGiveUp = () => this.invoke<void>("TwentyQGiveUp");
   storySubmit = (text: string) => this.invoke<void>("StorySubmit", text);
   updateStorySettings = (settings: StorySettings) => this.invoke<void>("UpdateStorySettings", settings);
 

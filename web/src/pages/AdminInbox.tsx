@@ -1,7 +1,55 @@
-import { Accordion, ActionIcon, Anchor, Badge, Group, Loader, Pagination, Stack, Text, Tooltip } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Code, Group, Loader, Pagination, Stack, Text, Tooltip } from "@mantine/core";
+import { IconMail, IconMailOff, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
-import { useDeleteContact, useInbox, useMarkContactRead } from "../api/social";
+import { ApiError } from "../api/http";
+import { useContactEmail, useDeleteContact, useInbox, useMarkContactRead, useTestContactEmail } from "../api/social";
+
+/** Whether new messages are also emailed, with a button that sends a test and shows Resend's answer. */
+function EmailAlerts() {
+  const status = useContactEmail();
+  const test = useTestContactEmail();
+  const s = status.data;
+  if (!s) return null;
+  const error = test.error instanceof ApiError ? test.error.message : test.error ? "The test didn't go through." : null;
+  return (
+    <Alert
+      color={s.enabled ? (error ? "red" : "mint") : "yellow"}
+      icon={s.enabled ? <IconMail size={18} /> : <IconMailOff size={18} />}
+      title={s.enabled ? `Email alerts on: new messages go to ${s.to}` : "Email alerts are off"}
+    >
+      <Stack gap="xs">
+        {s.enabled ? (
+          <Text size="sm">
+            Sent from <Code>{s.from}</Code> through Resend. With Resend's default sender, mail only reaches the address the Resend account was created with.
+          </Text>
+        ) : (
+          <Text size="sm">
+            Messages only appear here. To also get them by email, set {s.missing.map((m, i) => (
+              <span key={m}>
+                {i > 0 && " and "}
+                <Code>{m}</Code>
+              </span>
+            ))}{" "}
+            on the server (on Railway: the app service's Variables) and redeploy.
+          </Text>
+        )}
+        {s.enabled && (
+          <Group gap="sm">
+            <Button size="xs" variant="light" loading={test.isPending} onClick={() => test.mutate()}>
+              Send a test email
+            </Button>
+            {test.isSuccess && <Text size="sm" c="mint.7">Sent. Check {test.data.to}, including spam.</Text>}
+          </Group>
+        )}
+        {error && (
+          <Text size="sm" c="red.7">
+            {error}
+          </Text>
+        )}
+      </Stack>
+    </Alert>
+  );
+}
 
 /** Messages sent through the Contact page. Opening one marks it read. */
 export function Inbox() {
@@ -12,10 +60,17 @@ export function Inbox() {
 
   if (inbox.isLoading) return <Loader />;
   const data = inbox.data;
-  if (!data || data.total === 0) return <Text c="dimmed">No messages yet.</Text>;
+  if (!data || data.total === 0)
+    return (
+      <Stack>
+        <EmailAlerts />
+        <Text c="dimmed">No messages yet.</Text>
+      </Stack>
+    );
 
   return (
     <Stack>
+      <EmailAlerts />
       <Text size="sm" c="dimmed">
         {data.total} messages · {data.unread} unread. Messages are deleted automatically after the retention period.
       </Text>

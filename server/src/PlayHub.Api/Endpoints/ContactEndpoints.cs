@@ -22,8 +22,7 @@ public static class ContactEndpoints
 
     public static void MapContactEndpoints(this WebApplication app)
     {
-        app.MapPost("/api/contact", async (ContactRequest request, HttpContext http, AppDbContext db, IHttpClientFactory clients,
-            IOptions<ContactOptions> options, ILoggerFactory loggers, CancellationToken ct) =>
+        app.MapPost("/api/contact", async (ContactRequest request, HttpContext http, AppDbContext db, ContactMailer mailer, CancellationToken ct) =>
         {
             if (!string.IsNullOrEmpty(request.Website)) return Results.NoContent(); // a bot: pretend it worked
 
@@ -48,36 +47,13 @@ public static class ContactEndpoints
             db.ContactMessages.Add(message);
             await db.SaveChangesAsync(ct);
 
-            var o = options.Value;
-            if (!string.IsNullOrWhiteSpace(o.ResendApiKey) && !string.IsNullOrWhiteSpace(o.NotifyEmail))
+            if (mailer.IsConfigured)
             {
                 // Best effort, after the message is safely stored: the inbox is the source of truth.
-                var logger = loggers.CreateLogger("Contact");
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        using var client = clients.CreateClient("resend");
-                        using var send = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails")
-                        {
-                            Content = JsonContent.Create(new
-                            {
-                                from = o.FromEmail,
-                                to = new[] { o.NotifyEmail },
-                                reply_to = email,
-                                subject = $"[PlayHub] {subject}",
-                                text = $"From: {name} <{email}>\n\n{body}\n\n— Sent from the PlayHub contact form. Also in Admin → Inbox.",
-                            }),
-                        };
-                        send.Headers.Authorization = new("Bearer", o.ResendApiKey);
-                        using var response = await client.SendAsync(send);
-                        if (!response.IsSuccessStatusCode) logger.LogWarning("Resend returned {Status} for contact message {Id}", (int)response.StatusCode, message.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.LogWarning(ex, "Could not email contact message {Id}", message.Id);
-                    }
-                });
+                _ = Task.Run(() => mailer.SendAsync(
+                    $"[PlayHub] {subject}",
+                    $"From: {name} <{email}>\n\n{body}\n\n— Sent from the PlayHub contact form. Also in Admin → Inbox.",
+                    replyTo: email, what: $"contact message {message.Id}", CancellationToken.None));
             }
             return Results.NoContent();
         });
@@ -94,6 +70,19 @@ public static class ContactEndpoints
                 .Select(m => new { m.Id, m.Name, m.Email, m.Subject, m.Body, m.CreatedAt, read = m.ReadAt != null, signedIn = m.UserId != null })
                 .ToListAsync(ct);
             return new { total, unread, page = p, pageSize = size, items };
+        });
+
+        // Whether new messages are also emailed, and where to. Shown at the top of Admin → Inbox.
+        admin.MapGet("/email", (ContactMailer mailer) => new { enabled = mailer.IsConfigured, to = mailer.NotifyEmail, from = mailer.FromEmail, missing = mailer.Missing });
+
+        // Sends a test email right away and returns Resend's answer, so a wrong key or sender shows up here, not in server logs.
+        admin.MapPost("/email/test", async (ContactMailer mailer, CancellationToken ct) =>
+        {
+            if (!mailer.IsConfigured) return Results.Problem($"Email alerts are off: set {string.Join(" and ", mailer.Missing)}.", statusCode: StatusCodes.Status409Conflict);
+            var result = await mailer.SendAsync("[PlayHub] Test email", "This is a test from Admin → Inbox. Contact form messages will arrive like this.",
+                replyTo: null, what: "test email", ct);
+            return result.Ok ? Results.Ok(new { sent = true, to = mailer.NotifyEmail })
+                : Results.Problem($"Resend refused the email: {result.Error}", statusCode: StatusCodes.Status502BadGateway);
         });
 
         admin.MapPost("/{id:long}/read", async (long id, AppDbContext db, CancellationToken ct) =>
@@ -114,4 +103,49 @@ public static class ContactEndpoints
     }
 
     private static string RoomsText(string? text, int max) => Rooms.RoomService.CleanText(text, max);
+}
+
+/// <summary>Emails a contact form message to the site owner through Resend (optional: without a key, the inbox is all there is).</summary>
+public sealed class ContactMailer(IHttpClientFactory clients, IOptions<ContactOptions> options, ILogger<ContactMailer> logger)
+{
+    private ContactOptions O => options.Value;
+    public bool IsConfigured => Missing.Count == 0;
+    public string? NotifyEmail => O.NotifyEmail;
+    public string FromEmail => O.FromEmail;
+
+    public IReadOnlyList<string> Missing =>
+        [.. new[] { ("Contact__ResendApiKey", O.ResendApiKey), ("Contact__NotifyEmail", O.NotifyEmail) }
+            .Where(x => string.IsNullOrWhiteSpace(x.Item2)).Select(x => x.Item1)];
+
+    public async Task<(bool Ok, string? Error)> SendAsync(string subject, string text, string? replyTo, string what, CancellationToken ct)
+    {
+        try
+        {
+            using var client = clients.CreateClient("resend");
+            using var send = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails")
+            {
+                Content = JsonContent.Create(new Dictionary<string, object?>
+                {
+                    ["from"] = O.FromEmail,
+                    ["to"] = new[] { O.NotifyEmail },
+                    ["reply_to"] = replyTo,
+                    ["subject"] = subject,
+                    ["text"] = text,
+                }.Where(kv => kv.Value is not null).ToDictionary()),
+            };
+            send.Headers.Authorization = new("Bearer", O.ResendApiKey);
+            using var response = await client.SendAsync(send, ct);
+            if (response.IsSuccessStatusCode) return (true, null);
+            // Resend explains itself in the body, e.g. "You can only send testing emails to your own email address".
+            var detail = await response.Content.ReadAsStringAsync(ct);
+            if (detail.Length > 400) detail = detail[..400];
+            logger.LogWarning("Resend returned {Status} for {What}: {Detail}", (int)response.StatusCode, what, detail);
+            return (false, $"{(int)response.StatusCode} {detail}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Could not email {What}", what);
+            return (false, ex.Message);
+        }
+    }
 }

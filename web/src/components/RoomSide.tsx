@@ -1,12 +1,26 @@
 import { ActionIcon, Badge, Box, Button, Group, Menu, ScrollArea, Stack, Text, TextInput, Tooltip } from "@mantine/core";
-import { IconCrown, IconRobot, IconSend, IconUserMinus } from "@tabler/icons-react";
+import { IconChevronDown, IconCrown, IconRobot, IconSend, IconUserMinus } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
-import { AI_GAMES, type BotDifficulty, type ChatMessage, type RoomSnapshot } from "../api/types";
+import { AI_GAMES, SKILL_GAMES, type BotDifficulty, type ChatMessage, type RoomSnapshot } from "../api/types";
 
 const DIFFICULTY_COLOR: Record<BotDifficulty, string> = { Easy: "green", Medium: "yellow", Hard: "red" };
 
 export function AddBotButton({ room, fullWidth = false }: { room: RoomSnapshot; fullWidth?: boolean }) {
   const full = room.members.length >= room.maxPlayers;
+  // Bingo is pure luck, so a bot has no level there: one click adds a standard bot.
+  if (!SKILL_GAMES.includes(room.gameType))
+    return (
+      <Button
+        variant="light"
+        size="xs"
+        leftSection={<IconRobot size={16} />}
+        disabled={full}
+        fullWidth={fullWidth}
+        onClick={() => void runAction(() => gameClient.addBot("Medium"))}
+      >
+        {full ? "Room is full" : "Add a bot"}
+      </Button>
+    );
   return (
     <Menu position="bottom-start" withinPortal>
       <Menu.Target>
@@ -62,11 +76,48 @@ export function PlayersList({ room, meId }: { room: RoomSnapshot; meId: string }
                 <IconCrown size={16} color="var(--mantine-color-yellow-6)" aria-label="Room leader" />
               </Tooltip>
             )}
-            {m.isBot && m.botDifficulty && (
-              <Badge size="xs" variant="light" color={DIFFICULTY_COLOR[m.botDifficulty]}>
-                bot · {m.botDifficulty.toLowerCase()}
+            {m.isBot && !m.botDifficulty && (
+              <Badge size="xs" variant="light" color="gray">
+                bot
               </Badge>
             )}
+            {m.isBot &&
+              m.botDifficulty &&
+              (iAmLeader ? (
+                <Menu position="bottom-start" withinPortal>
+                  <Menu.Target>
+                    <Badge
+                      component="button"
+                      type="button"
+                      size="xs"
+                      variant="light"
+                      color={DIFFICULTY_COLOR[m.botDifficulty]}
+                      style={{ cursor: "pointer" }}
+                      aria-label={`${m.displayName}: ${m.botDifficulty.toLowerCase()} bot. Change level`}
+                      rightSection={<IconChevronDown size={10} />}
+                    >
+                      bot · {m.botDifficulty.toLowerCase()}
+                    </Badge>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Label>Bot level</Menu.Label>
+                    {(["Easy", "Medium", "Hard"] as const).map((d) => (
+                      <Menu.Item
+                        key={d}
+                        disabled={d === m.botDifficulty}
+                        onClick={() => void runAction(() => gameClient.setBotDifficulty(m.userId, d))}
+                        leftSection={<Box w={8} h={8} bg={`${DIFFICULTY_COLOR[d]}.6`} style={{ borderRadius: "50%" }} />}
+                      >
+                        {d}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Dropdown>
+                </Menu>
+              ) : (
+                <Badge size="xs" variant="light" color={DIFFICULTY_COLOR[m.botDifficulty]}>
+                  bot · {m.botDifficulty.toLowerCase()}
+                </Badge>
+              ))}
             {!m.connected && (
               <Text size="xs" c="dimmed">
                 reconnecting…

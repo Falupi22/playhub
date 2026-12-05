@@ -4,18 +4,36 @@ import { useSearchParams } from "react-router";
 import { useGames, useMe } from "../api/queries";
 import { GAME_LABELS, type GameLogEntry, type GameType } from "../api/types";
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** One line about how the game went, from the settings saved with it. */
+export function describeGame(gameType: GameType, s: Record<string, unknown>): string {
+  switch (gameType) {
+    case "bingo":
+      return `${String(s.theme ?? "")} · ${String(s.cardSize)}×${String(s.cardSize)} · ${String(s.wordsCalled ?? "?")} words called`;
+    case "tictactoe":
+      return `${String(s.boardSize)}×${String(s.boardSize)} · ${String(s.sequence)} in a row · round ${String(s.round)}`;
+    case "backgammon":
+      return `Game ${String(s.game)} · ${s.forfeit ? "forfeit" : s.declined ? "double declined" : String(s.result ?? "").toLowerCase()}${Number(s.cube ?? 1) > 1 ? ` · cube ${String(s.cube)}` : ""} · ${plural(Number(s.points ?? 0), "point")}`;
+    case "twentyq":
+      return `The secret was "${String(s.secret ?? "?")}" (${String(s.category ?? "?")}) · ${s.solved ? `solved in ${plural(Number(s.questionsUsed ?? 0), "question")}` : `not solved after ${plural(Number(s.questionsUsed ?? 0), "question")}`}`;
+    case "storyduel":
+      return `${plural(Number(s.rounds ?? 0), "round")} · PlayHub AI won ${plural(Number(s.aiScore ?? 0), "round")}`;
+  }
+}
+
 const RESULT_COLOR = { Win: "green", Loss: "red", Draw: "gray", Finished: "blue", Forfeit: "orange" } as const;
 
 export function GameCard({ game, meId }: { game: GameLogEntry; meId?: string }) {
   const minutes = Math.max(1, Math.round((new Date(game.endedAt).getTime() - new Date(game.startedAt).getTime()) / 60000));
   const settings = JSON.parse(game.settingsJson) as Record<string, unknown>;
-  const detail =
-    game.gameType === "bingo"
-      ? `${String(settings.theme ?? "")} · ${String(settings.cardSize)}×${String(settings.cardSize)} · ${String(settings.wordsCalled ?? "?")} words called`
-      : game.gameType === "tictactoe"
-        ? `${String(settings.boardSize)}×${String(settings.boardSize)} · ${String(settings.sequence)} in a row · round ${String(settings.round)}`
-        : `Game ${String(settings.game)} · ${settings.forfeit ? "forfeit" : settings.declined ? "double declined" : String(settings.result ?? "").toLowerCase()}${Number(settings.cube ?? 1) > 1 ? ` · cube ${String(settings.cube)}` : ""} · ${String(settings.points)} point${settings.points === 1 ? "" : "s"}`;
+  const detail = describeGame(game.gameType, settings);
   const bots = (settings.bots as { name: string; placement: number }[] | undefined) ?? [];
+  // Story Duel: the AI is a player too, so show where it finished.
+  const aiPlace =
+    game.gameType === "storyduel" && typeof settings.aiScore === "number"
+      ? 1 + game.participants.filter((p) => p.score > (settings.aiScore as number)).length
+      : null;
 
   return (
     <Card padding="md">
@@ -37,15 +55,17 @@ export function GameCard({ game, meId }: { game: GameLogEntry; meId?: string }) 
         </Text>
         <Group gap={6}>
           {game.participants.map((p) => (
-            <Badge
-              key={p.userId}
-              color={RESULT_COLOR[p.result]}
-              variant={p.userId === meId ? "filled" : "light"}
-              tt="none"
-            >
-              #{p.placement} {p.displayName}
+            <Badge key={p.userId} color={RESULT_COLOR[p.result]} variant={p.userId === meId ? "filled" : "light"} tt="none">
+              {game.gameType === "twentyq"
+                ? `${p.displayName} · ${p.result === "Win" ? "solved it" : p.result === "Forfeit" ? "left" : "not solved"}`
+                : `#${p.placement} ${p.displayName}`}
             </Badge>
           ))}
+          {aiPlace !== null && (
+            <Badge color="gray" variant="outline" tt="none">
+              #{aiPlace} PlayHub AI 🤖
+            </Badge>
+          )}
           {bots.map((b) => (
             <Badge key={`bot-${b.name}`} color="gray" variant="outline" tt="none">
               #{b.placement} {b.name} 🤖
@@ -80,6 +100,8 @@ export function GamesLogPage() {
             { label: "Bingo", value: "bingo" },
             { label: "Tic Tac Toe", value: "tictactoe" },
             { label: "Backgammon", value: "backgammon" },
+            { label: "20 Questions", value: "twentyq" },
+            { label: "Story Duel", value: "storyduel" },
           ]}
         />
         <Switch

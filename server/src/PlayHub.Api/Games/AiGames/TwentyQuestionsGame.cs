@@ -118,6 +118,16 @@ public sealed partial class TwentyQuestionsGame
         return entry;
     }
 
+    /// <summary>The players stop and see the answer. Counts as not solved.</summary>
+    public bool GaveUp { get; private set; }
+
+    public void GiveUp()
+    {
+        if (IsOver) throw new InvalidOperationException("The game is already over.");
+        GaveUp = true;
+        IsOver = true;
+    }
+
     public void PlayerLeft(Guid playerId)
     {
         // Solo games end when the player leaves; with others, the game goes on.

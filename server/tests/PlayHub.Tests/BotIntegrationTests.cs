@@ -37,6 +37,14 @@ public class BotIntegrationTests : IClassFixture<FastBotsFactory>
         ex = await Assert.ThrowsAsync<HubException>(() => tal.Hub.InvokeAsync("AddBot", "Easy"));
         Assert.Contains("full", ex.Message);
 
+        // The room is full, so the level is changed in place rather than by swapping bots.
+        await tal.Hub.InvokeAsync("SetBotDifficulty", bot.GetProperty("userId").GetGuid(), "Easy");
+        await tal.WaitForSnapshotAsync(s => s.GetProperty("members").EnumerateArray()
+            .Any(m => m.GetProperty("isBot").GetBoolean() && m.GetProperty("botDifficulty").GetString() == "Easy"));
+        await tal.Hub.InvokeAsync("SetBotDifficulty", bot.GetProperty("userId").GetGuid(), "Hard");
+        await tal.WaitForSnapshotAsync(s => s.GetProperty("members").EnumerateArray()
+            .Any(m => m.GetProperty("isBot").GetBoolean() && m.GetProperty("botDifficulty").GetString() == "Hard"));
+
         await tal.Hub.InvokeAsync("StartGame");
 
         // Play the first free cell whenever it is our turn; the Hard bot plays perfectly on 3x3, so we can't win.
@@ -82,7 +90,12 @@ public class BotIntegrationTests : IClassFixture<FastBotsFactory>
         await tal.Hub.InvokeAsync("AddBot", "Hard");
         await tal.Hub.InvokeAsync("AddBot", "Easy");
         await tal.Hub.InvokeAsync("AddBot", "Medium");
-        await tal.WaitForSnapshotAsync(s => s.GetProperty("members").GetArrayLength() == 4 && s.GetProperty("bingo").GetProperty("preparingWords").GetBoolean() == false);
+        var bingoLobby = await tal.WaitForSnapshotAsync(s => s.GetProperty("members").GetArrayLength() == 4 && s.GetProperty("bingo").GetProperty("preparingWords").GetBoolean() == false);
+        // Bingo is luck: its bots have no level, and it can't be set.
+        var bingoBots = bingoLobby.GetProperty("members").EnumerateArray().Where(m => m.GetProperty("isBot").GetBoolean()).ToList();
+        Assert.All(bingoBots, b => Assert.Equal(JsonValueKind.Null, b.GetProperty("botDifficulty").ValueKind));
+        var noLevel = await Assert.ThrowsAsync<HubException>(() => tal.Hub.InvokeAsync("SetBotDifficulty", bingoBots[0].GetProperty("userId").GetGuid(), "Hard"));
+        Assert.Contains("no level", noLevel.Message);
 
         await tal.Hub.InvokeAsync("StartGame");
         // The human never marks anything; the bots fill the podium.

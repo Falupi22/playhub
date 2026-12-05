@@ -4,6 +4,8 @@ export type GameType = "bingo" | "tictactoe" | "backgammon" | "twentyq" | "story
 export const GAME_TYPES: GameType[] = ["bingo", "tictactoe", "backgammon", "twentyq", "storyduel"];
 /** Games hosted by the AI: playable alone, no bots. */
 export const AI_GAMES: GameType[] = ["twentyq", "storyduel"];
+/** Games of skill, where bots have a level (Easy, Medium, Hard). Bingo is luck, so its bots don't. */
+export const SKILL_GAMES: GameType[] = ["tictactoe", "backgammon"];
 export type BotDifficulty = "Easy" | "Medium" | "Hard";
 export type RoomStatus = "Lobby" | "Playing" | "Finished";
 export type WinMode = "Line" | "FullCard";

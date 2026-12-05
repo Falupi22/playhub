@@ -31,7 +31,8 @@ public static class BotPersonas
 /// <summary>Per-bot memory inside a room. Read and written only while holding the room's lock.</summary>
 public sealed class BotState
 {
-    public required BotDifficulty Difficulty { get; init; }
+    /// <summary>Read only when the bot decides its next move, so the leader can change it at any time.</summary>
+    public required BotDifficulty Difficulty { get; set; }
     public required BotPersona Persona { get; init; }
     /// <summary>When the next pending action (claim, move, roll) is due.</summary>
     public DateTimeOffset? ActAt { get; set; }
