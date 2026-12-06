@@ -29,8 +29,14 @@ public class SocialTests(PlayHubFactory factory) : IClassFixture<PlayHubFactory>
         var anonymous = factory.CreateClient();
         await using var a = await factory.LoginAsync(Name("Liv"));
         await a.ConnectAsync();
-        var after = await anonymous.GetFromJsonAsync<JsonElement>("/api/live");
         // Other tests' players may still be connecting or leaving, so only check that this one is counted.
+        // The server registers a connection just after the handshake, so give it a moment.
+        var after = await anonymous.GetFromJsonAsync<JsonElement>("/api/live");
+        for (var i = 0; i < 40 && after.GetProperty("online").GetInt32() < 1; i++)
+        {
+            await Task.Delay(50);
+            after = await anonymous.GetFromJsonAsync<JsonElement>("/api/live");
+        }
         Assert.True(after.GetProperty("online").GetInt32() >= 1);
         Assert.True(after.GetProperty("rooms").GetInt32() >= 0);
         Assert.True(after.TryGetProperty("playing", out _));

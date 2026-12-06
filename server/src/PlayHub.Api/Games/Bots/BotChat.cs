@@ -80,7 +80,10 @@ public sealed partial class BotChatWorker(BotChatQueue queue, RoomService rooms,
 
                 AiReply? reply = null;
                 if (ai.Value.BotChat && writer.IsEnabled)
+                {
+                    await rooms.BotTypingAsync(context.Bot);
                     reply = await writer.WriteAsync(context, request, new AiContext(request.TriggeredBy, request.RoomCode), stoppingToken);
+                }
                 var fromAi = reply?.Text is not null;
                 var line = reply?.Text ?? CannedLine(request, Random.Shared);
                 if (DateTimeOffset.UtcNow - request.At > MaxAge) continue; // the moment has passed

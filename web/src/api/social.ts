@@ -68,10 +68,37 @@ export function useConversation(friendId: string | null) {
   });
 }
 
-export function useSendDirect(friendId: string) {
+/**
+ * Messages show up the moment they're sent (with a temporary negative id), instead of after the server round trip.
+ * The real message replaces the temporary one; whichever of the server's answer and its push arrives first wins.
+ */
+function useOptimisticSend<M extends { id: number; text: string }>(key: readonly unknown[], url: string, draft: (text: string, tempId: number) => M) {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => api<DirectMessage>(`/api/friends/${friendId}/messages`, { method: "POST", json: { text } }),
+    mutationFn: (text: string) => api<M>(url, { method: "POST", json: { text } }),
+    onMutate: (text) => {
+      const temp = draft(text, -Date.now());
+      qc.setQueryData<M[]>(key, (old) => (old ? [...old, temp] : old));
+      return temp.id;
+    },
+    onSuccess: (real, _text, tempId) =>
+      qc.setQueryData<M[]>(key, (old) => {
+        const rest = (old ?? []).filter((m) => m.id !== tempId);
+        return rest.some((m) => m.id === real.id) ? rest : [...rest, real];
+      }),
+    onError: (_e, _text, tempId) => qc.setQueryData<M[]>(key, (old) => old?.filter((m) => m.id !== tempId)),
   });
+}
+
+export function useSendDirect(friendId: string, meId: string) {
+  return useOptimisticSend<DirectMessage>(socialKeys.dm(friendId), `/api/friends/${friendId}/messages`, (text, id) => ({
+    id,
+    fromId: meId,
+    toId: friendId,
+    text,
+    sentAt: new Date().toISOString(),
+    read: false,
+  }));
 }
 
 export function markDirectRead(friendId: string) {
@@ -86,10 +113,15 @@ export function usePartyMessages(partyId: string | null) {
   });
 }
 
-export function useSendPartyMessage(partyId: string) {
-  return useMutation({
-    mutationFn: (text: string) => api<PartyMessage>(`/api/parties/${partyId}/messages`, { method: "POST", json: { text } }),
-  });
+export function useSendPartyMessage(partyId: string, meId: string) {
+  return useOptimisticSend<PartyMessage>(socialKeys.party(partyId), `/api/parties/${partyId}/messages`, (text, id) => ({
+    id,
+    partyId,
+    userId: meId,
+    name: null,
+    text,
+    sentAt: new Date().toISOString(),
+  }));
 }
 
 export function markPartyRead(partyId: string) {

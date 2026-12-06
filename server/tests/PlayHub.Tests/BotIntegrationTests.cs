@@ -45,6 +45,13 @@ public class BotIntegrationTests : IClassFixture<FastBotsFactory>
         await tal.WaitForSnapshotAsync(s => s.GetProperty("members").EnumerateArray()
             .Any(m => m.GetProperty("isBot").GetBoolean() && m.GetProperty("botDifficulty").GetString() == "Hard"));
 
+        // Alone with a bot, it answers even when its name isn't in the message.
+        await tal.Hub.InvokeAsync("SendChat", "good luck, have fun");
+        var mine = await tal.WaitForChatAsync(m => m.GetProperty("text").GetString() == "good luck, have fun");
+        var botId = bot.GetProperty("userId").GetGuid();
+        await tal.WaitForChatAsync(m => m.GetProperty("userId").ValueKind == JsonValueKind.String && m.GetProperty("userId").GetGuid() == botId
+            && m.GetProperty("sentAt").GetDateTimeOffset() > mine.GetProperty("sentAt").GetDateTimeOffset(), 10000);
+
         await tal.Hub.InvokeAsync("StartGame");
 
         // Play the first free cell whenever it is our turn; the Hard bot plays perfectly on 3x3, so we can't win.

@@ -351,27 +351,25 @@ function NewPartyButton({ onCreated }: { onCreated: (id: string) => void }) {
 
 function Composer({ onSend, placeholder }: { onSend: (text: string) => Promise<unknown>; placeholder: string }) {
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         const value = text.trim();
         if (!value) return;
-        setBusy(true);
+        // Clear right away and keep typing: the message is already shown while it's on its way.
+        setText("");
         try {
           await onSend(value);
-          setText("");
         } catch (err) {
+          setText((current) => current || value); // give the text back so nothing is lost
           fail(err);
-        } finally {
-          setBusy(false);
         }
       }}
     >
       <Group gap="xs" wrap="nowrap">
         <TextInput style={{ flex: 1 }} value={text} onChange={(e) => setText(e.currentTarget.value)} placeholder={placeholder} maxLength={500} aria-label="Message" />
-        <ActionIcon type="submit" size="lg" variant="filled" loading={busy} disabled={!text.trim()} aria-label="Send">
+        <ActionIcon type="submit" size="lg" variant="filled" disabled={!text.trim()} aria-label="Send">
           <IconSend size={18} />
         </ActionIcon>
       </Group>
@@ -396,7 +394,7 @@ function time(iso: string) {
 function DirectChat({ friend, meId, onBack }: { friend: Friend; meId: string; onBack?: () => void }) {
   const qc = useQueryClient();
   const conversation = useConversation(friend.id);
-  const send = useSendDirect(friend.id);
+  const send = useSendDirect(friend.id, meId);
   const remove = useRemoveFriend();
   const viewport = useStickToBottom(conversation.data?.length);
   const [confirm, setConfirm] = useState(false);
@@ -448,7 +446,7 @@ function DirectChat({ friend, meId, onBack }: { friend: Friend; meId: string; on
             </Text>
           )}
           {conversation.data?.map((m) => (
-            <div key={m.id} className="bubble" data-mine={m.fromId === meId || undefined}>
+            <div key={m.id} className="bubble" data-mine={m.fromId === meId || undefined} data-pending={m.id < 0 || undefined}>
               <Text size="sm">{m.text}</Text>
               <Text size="10px" c="dimmed" ta="right">
                 {time(m.sentAt)}
@@ -481,7 +479,7 @@ function DirectChat({ friend, meId, onBack }: { friend: Friend; meId: string; on
 function PartyChat({ party, meId, onBack, onLeft }: { party: Party; meId: string; onBack?: () => void; onLeft: () => void }) {
   const qc = useQueryClient();
   const messages = usePartyMessages(party.id);
-  const send = useSendPartyMessage(party.id);
+  const send = useSendPartyMessage(party.id, meId);
   const friends = useFriends();
   const rename = useRenameParty();
   const add = useAddPartyMember();
@@ -584,7 +582,7 @@ function PartyChat({ party, meId, onBack, onLeft }: { party: Party; meId: string
                 {m.text}
               </Text>
             ) : (
-              <div key={m.id} className="bubble" data-mine={m.userId === meId || undefined}>
+              <div key={m.id} className="bubble" data-mine={m.userId === meId || undefined} data-pending={m.id < 0 || undefined}>
                 {m.userId !== meId && (
                   <Text size="xs" fw={700} c="brass.7">
                     {m.name}

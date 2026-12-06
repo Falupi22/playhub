@@ -18,6 +18,8 @@ export interface GameState {
   status: ConnectionStatus;
   room: RoomSnapshot | null;
   chat: ChatMessage[];
+  /** Bots writing a reply right now (the AI takes a second or two). */
+  typing: { userId: string; name: string }[];
   /** Set when the server removed us from a room (kicked, banned, timed out). */
   left: { code: string; reason: string | null } | null;
 }
@@ -42,7 +44,7 @@ export class GameClient {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private ignoredRoom: string | null = null;
   private listeners = new Set<() => void>();
-  private state: GameState = { status: "disconnected", room: null, chat: [], left: null };
+  private state: GameState = { status: "disconnected", room: null, chat: [], typing: [], left: null };
 
   constructor(private readonly url = "/hubs/game") {}
 
@@ -72,10 +74,15 @@ export class GameClient {
     connection.on("RoomUpdated", (snapshot: RoomSnapshot) => this.applySnapshot(snapshot));
     for (const [event, set] of this.handlers) for (const handler of set) connection.on(event, handler);
     connection.on("ChatMessage", (message: ChatMessage) => this.addChat([message]));
+    connection.on("Typing", (who: { userId: string; name: string }) => {
+      if (!this.state.typing.some((t) => t.userId === who.userId)) this.set({ typing: [...this.state.typing, who] });
+      // If no line comes (the moment passed, or the AI failed and nothing was sent), stop showing it.
+      setTimeout(() => this.stopTyping(who.userId), 20_000);
+    });
     connection.on("LeftRoom", (payload: { code: string; reason: string | null }) => {
       if (this.state.room?.code !== payload.code) return;
       this.ignoredRoom = payload.code;
-      this.set({ room: null, chat: [], left: payload });
+      this.set({ room: null, chat: [], typing: [], left: payload });
     });
     connection.onreconnecting(() => this.set({ status: "reconnecting" }));
     connection.onreconnected(async () => {
@@ -103,7 +110,7 @@ export class GameClient {
     clearTimeout(this.retryTimer);
     const c = this.connection;
     this.connection = null;
-    this.set({ status: "disconnected", room: null, chat: [], left: null });
+    this.set({ status: "disconnected", room: null, chat: [], typing: [], left: null });
     await c?.stop();
   }
 
@@ -121,7 +128,7 @@ export class GameClient {
       const result = await this.invoke<JoinResult>("JoinRoom", code, null);
       this.applyJoin(result);
     } catch (e) {
-      this.set({ room: null, chat: [], left: { code, reason: hubErrorMessage(e) } });
+      this.set({ room: null, chat: [], typing: [], left: { code, reason: hubErrorMessage(e) } });
     }
   }
 
@@ -140,11 +147,44 @@ export class GameClient {
     this.addChat(result.chat);
   }
 
+  private stopTyping(userId: string) {
+    if (this.state.typing.some((t) => t.userId === userId)) this.set({ typing: this.state.typing.filter((t) => t.userId !== userId) });
+  }
+
   private addChat(messages: ChatMessage[]) {
     const seen = new Set(this.state.chat.map((m) => m.id));
     const fresh = messages.filter((m) => !seen.has(m.id));
     if (fresh.length === 0) return;
-    this.set({ chat: [...this.state.chat, ...fresh].slice(-MAX_CHAT) });
+    // Our own line came back from the server: it replaces the oldest line we showed while it was on its way
+    // (the server sends our lines in the order we sent them, so the oldest pending one is this one).
+    let chat = this.state.chat;
+    for (const m of fresh) {
+      const i = m.userId ? chat.findIndex((p) => p.pending && p.userId === m.userId) : -1;
+      if (i >= 0) chat = chat.filter((_, j) => j !== i);
+    }
+    const spoke = new Set(fresh.map((m) => m.userId));
+    this.set({ chat: [...chat, ...fresh].slice(-MAX_CHAT), typing: this.state.typing.filter((t) => !spoke.has(t.userId)) });
+  }
+
+  /** Shows our line straight away, then sends it. If sending fails, the line is taken back out and the error rethrown. */
+  async sendChatFrom(me: { id: string; name: string }, text: string) {
+    const draft: ChatMessage = {
+      id: `pending-${Date.now()}-${Math.random()}`,
+      userId: me.id,
+      name: me.name,
+      text,
+      sentAt: new Date().toISOString(),
+      system: false,
+      aiInteractionId: null,
+      pending: true,
+    };
+    this.set({ chat: [...this.state.chat, draft].slice(-MAX_CHAT) });
+    try {
+      await this.sendChat(text);
+    } catch (e) {
+      this.set({ chat: this.state.chat.filter((m) => m.id !== draft.id) });
+      throw e;
+    }
   }
 
   private async invoke<T>(method: string, ...args: unknown[]): Promise<T> {
@@ -170,7 +210,7 @@ export class GameClient {
   async leaveRoom() {
     const code = this.state.room?.code ?? null;
     this.ignoredRoom = code;
-    this.set({ room: null, chat: [], left: null });
+    this.set({ room: null, chat: [], typing: [], left: null });
     await this.invoke("LeaveRoom");
   }
 

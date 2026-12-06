@@ -41,7 +41,7 @@ export function AddBotButton({ room, fullWidth = false }: { room: RoomSnapshot; 
 }
 import { gameClient } from "../realtime/gameClient";
 import { AiFeedback } from "./AiFeedback";
-import { runAction } from "../realtime/useGame";
+import { runAction, useGameState } from "../realtime/useGame";
 
 export function PlayersList({ room, meId }: { room: RoomSnapshot; meId: string }) {
   const iAmLeader = room.leaderId === meId;
@@ -145,16 +145,22 @@ export function PlayersList({ room, meId }: { room: RoomSnapshot; meId: string }
 export function ChatPanel({ chat, meId, height = 320 }: { chat: ChatMessage[]; meId: string; height?: number | string }) {
   const [text, setText] = useState("");
   const viewport = useRef<HTMLDivElement>(null);
+  const { typing } = useGameState();
 
   useEffect(() => {
     viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: "smooth" });
-  }, [chat.length]);
+  }, [chat.length, typing.length]);
 
   async function send() {
     const value = text.trim();
     if (!value) return;
     setText("");
-    await runAction(() => gameClient.sendChat(value));
+    const name = gameClient.getState().room?.members.find((m) => m.userId === meId)?.displayName ?? "You";
+    const sent = await runAction(async () => {
+      await gameClient.sendChatFrom({ id: meId, name }, value);
+      return true;
+    });
+    if (!sent) setText((current) => current || value); // give the text back so nothing is lost
   }
 
   return (
@@ -168,7 +174,7 @@ export function ChatPanel({ chat, meId, height = 320 }: { chat: ChatMessage[]; m
                 {m.text}
               </Text>
             ) : (
-              <Box key={m.id}>
+              <Box key={m.id} className="chat-line" data-pending={m.pending || undefined}>
                 <Text size="xs" c={m.userId === meId ? "brass.7" : "dimmed"} fw={700}>
                   {m.name} · {new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </Text>
@@ -180,6 +186,11 @@ export function ChatPanel({ chat, meId, height = 320 }: { chat: ChatMessage[]; m
                 </Group>
               </Box>
             ),
+          )}
+          {typing.length > 0 && (
+            <Text size="xs" c="dimmed" fs="italic" aria-live="polite">
+              {typing.map((t) => t.name).join(", ")} {typing.length === 1 ? "is" : "are"} typing…
+            </Text>
           )}
         </Stack>
       </ScrollArea>

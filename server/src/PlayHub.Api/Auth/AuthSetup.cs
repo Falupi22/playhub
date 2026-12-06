@@ -18,6 +18,21 @@ public static class AuthSetup
         ("github", "GitHub"),
     ];
 
+    /// <summary>
+    /// A sign-in that comes back from Google / Microsoft / GitHub but can't be completed: the player pressed Cancel,
+    /// the link was opened inside another app (so the browser that returns lacks our sign-in cookie), or the callback
+    /// page was refreshed. Send them back to the login page with an explanation instead of an error page.
+    /// </summary>
+    private static Task SignInFailedAsync(Microsoft.AspNetCore.Authentication.RemoteFailureContext ctx)
+    {
+        var cancelled = ctx.Request.Query["error"] == "access_denied";
+        ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Auth")
+            .LogInformation("External sign-in not completed ({Scheme}): {Reason}", ctx.Scheme.Name, cancelled ? "cancelled by the user" : ctx.Failure?.Message);
+        ctx.Response.Redirect(cancelled ? "/login?error=cancelled" : "/login?error=failed");
+        ctx.HandleResponse();
+        return Task.CompletedTask;
+    }
+
     public static IServiceCollection AddPlayHubAuth(this IServiceCollection services, AuthOptions auth)
     {
         var builder = services
@@ -54,6 +69,7 @@ public static class AuthSetup
                 o.ClientId = auth.Google.ClientId!;
                 o.ClientSecret = auth.Google.ClientSecret!;
                 o.ClaimActions.MapJsonKey("urn:playhub:avatar", "picture");
+                o.Events.OnRemoteFailure = SignInFailedAsync;
             });
         }
         if (auth.Microsoft.IsConfigured)
@@ -63,6 +79,7 @@ public static class AuthSetup
                 o.SignInScheme = ExternalCookie;
                 o.ClientId = auth.Microsoft.ClientId!;
                 o.ClientSecret = auth.Microsoft.ClientSecret!;
+                o.Events.OnRemoteFailure = SignInFailedAsync;
             });
         }
         if (auth.GitHub.IsConfigured)
@@ -74,6 +91,7 @@ public static class AuthSetup
                 o.ClientSecret = auth.GitHub.ClientSecret!;
                 o.Scope.Add("user:email");
                 o.ClaimActions.MapJsonKey("urn:playhub:avatar", "avatar_url");
+                o.Events.OnRemoteFailure = SignInFailedAsync;
             });
         }
 

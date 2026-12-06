@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GameClient, hubErrorMessage } from "./gameClient";
-import type { RoomSnapshot } from "../api/types";
+import type { ChatMessage, RoomSnapshot } from "../api/types";
 
 function snapshot(code: string, version: number): RoomSnapshot {
   return {
@@ -48,5 +48,51 @@ describe("GameClient snapshots", () => {
     unsubscribe();
     (client as unknown as { applySnapshot(s: RoomSnapshot): void }).applySnapshot(snapshot("ZZZZZZ", 2));
     expect(calls).toBe(1);
+  });
+});
+
+describe("GameClient chat", () => {
+  type Internals = { addChat(m: ChatMessage[]): void; sendChat(text: string): Promise<void> };
+  const line = (id: string, userId: string, text: string): ChatMessage => ({
+    id,
+    userId,
+    name: userId,
+    text,
+    sentAt: new Date().toISOString(),
+    system: false,
+    aiInteractionId: null,
+  });
+
+  it("shows our line at once and swaps it for the server's copy", async () => {
+    const client = new GameClient();
+    const internals = client as unknown as Internals;
+    let release!: () => void;
+    internals.sendChat = () => new Promise<void>((r) => (release = r));
+    const sending = client.sendChatFrom({ id: "me", name: "Tal" }, "hello");
+    expect(client.getState().chat.map((m) => [m.text, m.pending])).toEqual([["hello", true]]);
+
+    internals.addChat([line("s1", "me", "hello")]);
+    release();
+    await sending;
+    expect(client.getState().chat.map((m) => [m.id, m.pending])).toEqual([["s1", undefined]]);
+  });
+
+  it("takes our line back out when sending fails", async () => {
+    const client = new GameClient();
+    (client as unknown as Internals).sendChat = () => Promise.reject(new Error("You are sending messages too fast."));
+    await expect(client.sendChatFrom({ id: "me", name: "Tal" }, "spam")).rejects.toThrow("too fast");
+    expect(client.getState().chat).toEqual([]);
+  });
+});
+
+describe("GameClient typing", () => {
+  it("stops showing a bot as typing once its line arrives", () => {
+    const client = new GameClient();
+    const internals = client as unknown as { set(p: object): void; addChat(m: ChatMessage[]): void };
+    internals.set({ typing: [{ userId: "bot", name: "Captain Byte" }] });
+    internals.addChat([
+      { id: "b1", userId: "bot", name: "Captain Byte", text: "Ahoy!", sentAt: new Date().toISOString(), system: false, aiInteractionId: null },
+    ]);
+    expect(client.getState().typing).toEqual([]);
   });
 });

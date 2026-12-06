@@ -358,8 +358,12 @@ public sealed partial class RoomService(
         {
             if (room.Member(user.Id) is not { IsBot: false }) throw new HubException("You are not in this room.");
             message = room.AddChat(user.Id, user.Name, text);
-            var mentioned = room.Bots.FirstOrDefault(b => MentionsName(text, b.DisplayName));
-            if (mentioned is not null) botChat.Enqueue(new BotChatRequest(room.Code, mentioned.UserId, BotEvent.Mention, user.Name, text, user.Id));
+            // A bot answers when it is named. When you are the only person in the room, one of the bots always answers,
+            // since it can only be talking to them; with other people around, bots stay quiet unless named.
+            var bots = room.Bots.ToList();
+            var replier = bots.FirstOrDefault(b => MentionsName(text, b.DisplayName))
+                ?? (bots.Count > 0 && room.Humans.Count() == 1 ? bots[Random.Shared.Next(bots.Count)] : null);
+            if (replier is not null) botChat.Enqueue(new BotChatRequest(room.Code, replier.UserId, BotEvent.Mention, user.Name, text, user.Id));
         }
         await BroadcastChatAsync(room, message);
     }
@@ -421,7 +425,7 @@ public sealed partial class RoomService(
             if (request.Event == BotEvent.Mention)
             {
                 if (now < room.NextMentionReplyAt) return null;
-                room.NextMentionReplyAt = now.AddSeconds(3);
+                room.NextMentionReplyAt = now.AddSeconds(2);
             }
             else
             {
@@ -437,6 +441,15 @@ public sealed partial class RoomService(
             }
             return new BotChatContext(new PlayerRef(bot.UserId, bot.DisplayName), bot.Bot.Persona, GameLabel(room.GameType), DescribeForBot(room, bot.UserId));
         }
+    }
+
+    /// <summary>Tells the people in the bot's room that it is writing a reply (the AI takes a second or two).</summary>
+    public async Task BotTypingAsync(PlayerRef bot)
+    {
+        if (!_userRoom.TryGetValue(bot.Id, out var code) || !_rooms.TryGetValue(code, out var room)) return;
+        List<string> members;
+        lock (room.Gate) members = room.Humans.Select(m => m.UserId.ToString()).ToList();
+        await hub.Clients.Users(members).SendAsync("Typing", new { userId = bot.Id, name = bot.Name });
     }
 
     public async Task SendBotChatAsync(PlayerRef bot, string text, Guid? aiInteractionId = null)

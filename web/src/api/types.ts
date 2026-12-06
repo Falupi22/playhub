@@ -374,6 +374,8 @@ export interface ChatMessage {
   system: boolean;
   /** Set on bot lines written by the AI model. */
   aiInteractionId: string | null;
+  /** Client-only: our own line, shown before the server has echoed it back. */
+  pending?: boolean;
 }
 
 export interface JoinResult {

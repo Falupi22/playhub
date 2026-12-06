@@ -14,7 +14,9 @@ const ICONS: Record<string, React.ReactNode> = {
 const ERRORS: Record<string, string> = {
   banned: "This account has been banned. Contact the site administrator if you think this is a mistake.",
   deleted: "This account was deleted.",
-  failed: "Sign-in did not complete. Please try again.",
+  failed:
+    "Sign-in did not complete. Please try again. If you opened PlayHub from inside another app (WhatsApp, Instagram…), open it in your browser instead.",
+  cancelled: "Sign-in was cancelled. Pick an account whenever you're ready.",
 };
 
 /** Only same-site paths are allowed after sign-in. */
