@@ -146,9 +146,19 @@ public static partial class AiEndpoints
         });
 
         // Training data for fine-tuning: one chat-format example per line (system, user, assistant).
+        // How many examples each export would contain, so the AI lab can show the numbers and never offer an empty file.
+        admin.MapGet("/export/counts", async (AppDbContext db, CancellationToken ct) =>
+        {
+            var rows = await Exportable(db)
+                .GroupBy(a => a.Feature)
+                .Select(g => new { feature = g.Key, all = g.Count(), up = g.Count(a => a.Feedback.Count(x => x.Positive) > a.Feedback.Count(x => !x.Positive)) })
+                .ToListAsync(ct);
+            return rows;
+        });
+
         admin.MapGet("/export", async (HttpContext http, AppDbContext db, AiFeature? feature, string? rating, CancellationToken ct) =>
         {
-            var q = db.AiInteractions.AsNoTracking().Where(a => a.EvalRunId == null && a.Outcome == AiOutcome.Ok && a.Response != null);
+            var q = Exportable(db);
             if (feature is { } f) q = q.Where(a => a.Feature == f);
             if (rating == "up") q = q.Where(a => a.Feedback.Count(x => x.Positive) > a.Feedback.Count(x => !x.Positive));
             var rows = await q.OrderBy(a => a.CreatedAt).Take(50_000)
@@ -211,4 +221,8 @@ public static partial class AiEndpoints
 
     [GeneratedRegex("^[A-Za-z0-9._:/-]{1,64}$")]
     private static partial Regex ModelName();
+
+    /// <summary>What can be exported as training data: real players' successful answers (no test-bench runs).</summary>
+    private static IQueryable<AiInteraction> Exportable(AppDbContext db) =>
+        db.AiInteractions.AsNoTracking().Where(a => a.EvalRunId == null && a.Outcome == AiOutcome.Ok && a.Response != null);
 }

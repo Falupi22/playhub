@@ -175,6 +175,14 @@ public class AiLabTests(FakeAiFactory factory) : IClassFixture<FakeAiFactory>
         var example = lines.Select(l => JsonDocument.Parse(l).RootElement).Single(e => e.GetProperty("metadata").GetProperty("id").GetGuid() == interactionId);
         Assert.Equal(["system", "user", "assistant"], example.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
 
+        // The AI lab shows how many examples each download holds, so it never offers an empty file by surprise.
+        var counts = await admin.Http.GetFromJsonAsync<JsonElement>("/api/admin/ai/export/counts");
+        var words = counts.EnumerateArray().Single(c => c.GetProperty("feature").GetString() == "BingoWords");
+        Assert.True(words.GetProperty("all").GetInt32() >= words.GetProperty("up").GetInt32());
+        Assert.True(words.GetProperty("up").GetInt32() >= 1);
+        var allWords = (await admin.Http.GetStringAsync("/api/admin/ai/export?feature=BingoWords")).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(words.GetProperty("all").GetInt32(), allWords.Length);
+
         // The player's own export includes it; deleting the account removes it from the log.
         var mine = await tal.Http.GetFromJsonAsync<JsonElement>("/api/me/export");
         Assert.Contains(mine.GetProperty("aiRequests").EnumerateArray(), r => r.GetProperty("feature").GetString() == "BingoWords");

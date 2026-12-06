@@ -151,6 +151,15 @@ export function useStartEval() {
   });
 }
 
+/** How many examples each export would contain, per feature. */
+export function useExportCounts() {
+  return useQuery({
+    queryKey: ["ai", "export-counts"],
+    queryFn: () => api<{ feature: AiFeature; all: number; up: number }[]>("/api/admin/ai/export/counts"),
+    refetchInterval: 30_000,
+  });
+}
+
 export function exportUrl(feature?: AiFeature, rating?: "up") {
   return `/api/admin/ai/export?${query({ feature, rating })}`;
 }

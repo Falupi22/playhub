@@ -31,6 +31,7 @@ import {
   useAiInteraction,
   useAiInteractions,
   useAiSummary,
+  useExportCounts,
   useStartEval,
 } from "../api/ai";
 
@@ -408,7 +409,24 @@ function TestBench() {
   );
 }
 
+/** A download link that is disabled (with a reason) when the file would be empty. */
+function DownloadButton({ href, count, label }: { href: string; count: number; label: string }) {
+  if (count === 0)
+    return (
+      <Button size="xs" variant="light" disabled leftSection={<IconDownload size={14} />} title="Nothing to download yet">
+        {label} (0)
+      </Button>
+    );
+  return (
+    <Button size="xs" component="a" href={href} variant="light" leftSection={<IconDownload size={14} />}>
+      {label} ({count})
+    </Button>
+  );
+}
+
 function Export() {
+  const counts = useExportCounts();
+  const total = (counts.data ?? []).reduce((n, c) => n + c.all, 0);
   return (
     <Card>
       <Stack gap="xs">
@@ -417,15 +435,33 @@ function Export() {
           user turn and the model's answer (the chat format most fine-tuning tools read), plus the ratings. Test-bench runs are not
           included.
         </Text>
+        <Table verticalSpacing={6}>
+          <Table.Tbody>
+            {AI_FEATURES.map((f) => {
+              const c = counts.data?.find((x) => x.feature === f) ?? { all: 0, up: 0 };
+              return (
+                <Table.Tr key={f}>
+                  <Table.Td>
+                    <Text size="sm" fw={600}>
+                      {AI_FEATURE_LABEL[f]}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {c.all} {c.all === 1 ? "answer" : "answers"} · {c.up} rated 👍
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <DownloadButton href={exportUrl(f)} count={c.all} label="All" />
+                      <DownloadButton href={exportUrl(f, "up")} count={c.up} label="Rated 👍" />
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
         <Group>
-          {AI_FEATURES.map((f) => (
-            <Button key={f} component="a" href={exportUrl(f, "up")} variant="light" leftSection={<IconDownload size={16} />}>
-              {AI_FEATURE_LABEL[f]} · rated 👍
-            </Button>
-          ))}
-          <Button component="a" href={exportUrl()} variant="subtle" leftSection={<IconDownload size={16} />}>
-            Everything
-          </Button>
+          <DownloadButton href={exportUrl()} count={total} label="Everything" />
         </Group>
         <Text size="xs" c="dimmed">
           "Rated 👍" means more thumbs up than down. The export can include players' chat text; keep the file private.
