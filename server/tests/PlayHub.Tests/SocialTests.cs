@@ -249,7 +249,7 @@ public class SocialTests(PlayHubFactory factory) : IClassFixture<PlayHubFactory>
         // Without a Resend key the inbox says email alerts are off and which settings are missing; a test send explains why it can't.
         var email = await admin.Http.GetFromJsonAsync<JsonElement>("/api/admin/contact/email");
         Assert.False(email.GetProperty("enabled").GetBoolean());
-        Assert.Contains("Contact__ResendApiKey", email.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
+        Assert.Contains(email.GetProperty("missing").EnumerateArray(), m => m.GetString()!.Contains("RESEND_API_KEY"));
         var test = await admin.Http.PostAsync("/api/admin/contact/email/test", null);
         Assert.Equal(HttpStatusCode.Conflict, test.StatusCode);
         Assert.Contains("Contact__ResendApiKey", await test.Content.ReadAsStringAsync());

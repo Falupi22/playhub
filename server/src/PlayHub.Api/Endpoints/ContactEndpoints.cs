@@ -114,7 +114,7 @@ public sealed class ContactMailer(IHttpClientFactory clients, IOptions<ContactOp
     public string FromEmail => O.FromEmail;
 
     public IReadOnlyList<string> Missing =>
-        [.. new[] { ("Contact__ResendApiKey", O.ResendApiKey), ("Contact__NotifyEmail", O.NotifyEmail) }
+        [.. new[] { ("Contact__ResendApiKey (or RESEND_API_KEY)", O.ResendApiKey), ("Contact__NotifyEmail (or CONTACT_TO)", O.NotifyEmail) }
             .Where(x => string.IsNullOrWhiteSpace(x.Item2)).Select(x => x.Item1)];
 
     public async Task<(bool Ok, string? Error)> SendAsync(string subject, string text, string? replyTo, string what, CancellationToken ct)

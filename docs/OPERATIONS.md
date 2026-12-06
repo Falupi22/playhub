@@ -98,7 +98,9 @@ The repo has a `railway.json` (Dockerfile build, health check on `/health/ready`
    - `Auth__Google__ClientId`, `Auth__Google__ClientSecret` (and/or Microsoft/GitHub), `Auth__AdminEmails__0`.
    - AI: `Ai__Provider=Anthropic`, `Ai__AnthropicApiKey`, `Ai__Model=claude-haiku-5-5`, `Ai__DailyBudgetUsd`,
      `Ai__MonthlyBudgetUsd`. Ollama is not available on Railway; `Ai__Provider=None` turns AI off.
-   - Optional: `Contact__ResendApiKey`, `Contact__NotifyEmail`.
+   - Optional, for contact form emails: `Contact__ResendApiKey` and `Contact__NotifyEmail` (the portfolio's names
+     `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` work too). Without a verified domain in Resend, the "to" address
+     must be the one the Resend account was created with. Check with Admin → Inbox → "Send a test email".
    - Do **not** set `DataProtection__KeysPath`: without it the sign-in keys are stored in Postgres, so deploys
      don't sign everyone out and no volume is needed.
    - `PORT` is set by Railway and the app listens on it.

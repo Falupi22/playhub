@@ -24,7 +24,15 @@ builder.Services.AddOptions<AuthOptions>().Bind(config.GetSection(AuthOptions.Se
 builder.Services.AddOptions<AiOptions>().Bind(config.GetSection(AiOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<GameOptions>().Bind(config.GetSection(GameOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<RetentionOptions>().Bind(config.GetSection(RetentionOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
-builder.Services.AddOptions<ContactOptions>().Bind(config.GetSection(ContactOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddOptions<ContactOptions>().Bind(config.GetSection(ContactOptions.Section))
+    // Also accept the names the portfolio site uses, so one set of Resend variables works for both.
+    .PostConfigure(o =>
+    {
+        if (string.IsNullOrWhiteSpace(o.ResendApiKey)) o.ResendApiKey = config["RESEND_API_KEY"];
+        if (string.IsNullOrWhiteSpace(o.NotifyEmail)) o.NotifyEmail = config["CONTACT_TO"];
+        if (config["CONTACT_FROM"] is { Length: > 0 } from && config["Contact:FromEmail"] is null) o.FromEmail = from;
+    })
+    .ValidateDataAnnotations().ValidateOnStart();
 
 var dbOptions = config.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 var authOptions = config.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
