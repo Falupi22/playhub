@@ -12,7 +12,7 @@ A rewrite of two old WinForms/TCP projects ([simpleonlinebingo](https://github.c
 
 | Area | What you get |
 |---|---|
-| Sign-in | SSO with Google, Microsoft and/or GitHub (each enabled by config). Users are stored in the DB. Dev-only password-less login for local work. |
+| Sign-in | SSO with Google, Microsoft and/or GitHub (each enabled by config), or a @username and password (salted PBKDF2 hash, rate-limited, no email reset; `Auth__PasswordLogin=false` turns it off). Users are stored in the DB. Dev-only password-less login for local work. |
 | Rooms | 6-character room code, optional name, optional password (hashed). Public room list, join by code or invite link. One leader per room; leadership passes on if they leave. Leader can remove players. |
 | Bingo | Up to 30 players, starts with 2+. Leader picks **any theme**: words come from the AI model (local Ollama or Claude) or, if unavailable, from a built-in library of 12 themes. 3×3 / 4×4 / 5×5 cards, "line" or "full card", draw speed 2–20 s. Cards are private; marks and BINGO claims are verified by the server. Podium (top 3) + full standings at the end. |
 | Tic Tac Toe | 2 players, any board from 3×3 to 20×20 and 3–8 in a row (presets: Classic, the original "Ultimate" 10×10/4, Gomoku 15×15/5). Rounds alternate who starts; running score. Leaving forfeits. |
@@ -54,6 +54,12 @@ npm run dev
 
 Open http://localhost:5317 and use **Dev sign-in**. Tick "Sign in as admin" to see the admin page.
 To play against yourself, open a second browser profile or a private window and sign in with another name.
+
+### Play-test with simulated players
+
+`tools/playtest` signs up to 7 test players who befriend each other, chat, form a party and play every game together and
+against bots, then writes a pass/fail report. See [tools/playtest/README.md](tools/playtest/README.md), including how to run it
+against production with a cap on AI usage.
 
 ### Enable real SSO locally
 
@@ -122,7 +128,7 @@ cd web && npm run build         # strict TypeScript + production build
 ```
 server/
   src/PlayHub.Api/
-    Auth/          SSO + cookie auth, ban checks, CSRF/origin guard
+    Auth/          SSO, username + password, cookie auth, ban checks, CSRF/origin guard
     Data/          EF Core model, migrations, seeding
     Endpoints/     REST: profile, stats, games log, leaderboard, admin
     Games/Bingo/   Bingo engine, theme words (DB → AI → library)

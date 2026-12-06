@@ -119,6 +119,7 @@ var signalR = builder.Services.AddSignalR(o =>
 {
     o.MaximumReceiveMessageSize = 16 * 1024;
     o.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<HubErrorLogFilter>(o);
 }).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Only needed when running more than one server instance (see docs/ARCHITECTURE.md → Scaling).

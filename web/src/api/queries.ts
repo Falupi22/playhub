@@ -46,6 +46,26 @@ export function useDevLogin() {
   });
 }
 
+export function usePasswordSignIn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { mode: "signin" | "signup"; username: string; password: string; displayName?: string }) =>
+      body.mode === "signup"
+        ? api<void>("/api/auth/register", { method: "POST", json: { username: body.username, password: body.password, displayName: body.displayName } })
+        : api<void>("/api/auth/password-login", { method: "POST", json: { username: body.username, password: body.password } }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useUsernameAvailable(name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["username-available", name],
+    queryFn: () => api<{ username: string; available: boolean; reason: string | null }>(`/api/auth/username-available/${encodeURIComponent(name)}`),
+    enabled: enabled && name.length > 0,
+    staleTime: 10_000,
+  });
+}
+
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({

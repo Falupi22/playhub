@@ -19,7 +19,10 @@ public static class AuthEndpoints
                 .Where(p => AuthSetup.IsProviderEnabled(auth.Value, p.Scheme))
                 .Select(p => new { id = p.Scheme, name = p.Name }),
             devLogin = IsDevLoginAllowed(auth.Value, env),
+            password = auth.Value.PasswordLogin,
         });
+
+        app.MapPasswordAuth();
 
         group.MapGet("/login/{provider}", (string provider, string? returnUrl, IOptions<AuthOptions> auth) =>
         {

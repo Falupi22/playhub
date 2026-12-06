@@ -16,6 +16,8 @@ public sealed class AuthOptions
     public const string Section = "Auth";
     /// <summary>Enables the password-less "dev login" form. Refused outside the Development environment.</summary>
     public bool DevLogin { get; set; }
+    /// <summary>Lets players sign up and sign in with a @username and a password, besides Google and the others.</summary>
+    public bool PasswordLogin { get; set; } = true;
     public ProviderOptions Google { get; set; } = new();
     public ProviderOptions Microsoft { get; set; } = new();
     public ProviderOptions GitHub { get; set; } = new();

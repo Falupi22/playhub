@@ -14,7 +14,12 @@ export function PrivacyPage() {
       <ul>
         <li>
           <b>Account data from your sign-in provider</b> (Google, Microsoft or GitHub): a provider user ID, your name, email address and
-          profile picture URL. We never receive your password.
+          profile picture URL. We never receive your password for those services.
+        </li>
+        <li>
+          <b>If you sign up with a username and password</b>: your @username, display name and a salted, one-way hash of your
+          password. We never store the password itself and can't read it. There's no email on these accounts, so a forgotten password
+          can't be reset.
         </li>
         <li>
           <b>Game data</b>: games you played, when, your placement, result and score, and the rooms they took place in.

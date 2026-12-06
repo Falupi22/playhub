@@ -56,6 +56,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(l => l.Provider).HasMaxLength(32);
             e.Property(l => l.ProviderKey).HasMaxLength(256);
+            e.Property(l => l.PasswordHash).HasMaxLength(256);
             e.HasIndex(l => new { l.Provider, l.ProviderKey }).IsUnique();
             e.HasOne(l => l.User).WithMany(u => u.Logins).HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
         });

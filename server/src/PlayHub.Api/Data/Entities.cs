@@ -45,6 +45,8 @@ public class UserLogin
     public Guid UserId { get; set; }
     public required string Provider { get; set; }
     public required string ProviderKey { get; set; }
+    /// <summary>Only for <see cref="Auth.PasswordAuth.Provider"/> logins: the salted PBKDF2 hash (never the password).</summary>
+    public string? PasswordHash { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public User? User { get; set; }
 }

@@ -23,7 +23,7 @@ One deployable: the server also serves the built SPA from `wwwroot`, so everythi
 | **Results go through a queue (`GameResultQueue` → `GameResultWriter`).** | Game play never waits for, or fails because of, the DB. Writes are retried, and the queue is drained on shutdown. | |
 | **Generic `GameRecord` + `GameParticipant` with `SettingsJson`.** | A new game type needs no schema change. Stats and leaderboards work for every game. | A game needs queryable per-move data: add a game-specific table. |
 | **Users are anonymized on deletion, never hard-deleted.** | Other players' history and leaderboards stay consistent. | |
-| **Cookie auth + external OAuth providers, no passwords stored.** | Least sensitive data. Providers are enabled only when configured. | Need email/password: add ASP.NET Identity. |
+| **Cookie auth + external OAuth providers, plus optional @username + password.** | Providers are enabled only when configured. Password accounts store only a salted PBKDF2 hash (ASP.NET Core Identity's `PasswordHasher`) in `UserLogins.PasswordHash`; sign-up is rate-limited per address, sign-in per address and per username, and a wrong username and a wrong password get the same answer. No email, so no reset. | Need resets or email verification: add ASP.NET Identity with email. |
 | **SQLite provider for tests.** | Full-stack integration tests run in seconds with no Docker. Production migrations are Postgres-only. | |
 
 ## Data model

@@ -1,0 +1,5 @@
+bin/
+obj/
+# Test accounts and their generated passwords, and run reports: local only.
+playtest-accounts*.json
+reports/

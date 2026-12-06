@@ -29,6 +29,8 @@ export interface Me {
 export interface AuthProviders {
   providers: { id: string; name: string }[];
   devLogin: boolean;
+  /** Sign-up and sign-in with a @username and a password. */
+  password?: boolean;
 }
 
 export interface GameStats {

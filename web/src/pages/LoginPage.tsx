@@ -1,8 +1,11 @@
-import { Alert, Anchor, Button, Card, Center, Checkbox, Divider, Loader, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Card, Center, Checkbox, Divider, Loader, PasswordInput, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { IconBrandGithub, IconBrandGoogle, IconBrandWindows, IconInfoCircle } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { useDevLogin, useMe, useProviders } from "../api/queries";
+import { ApiError } from "../api/http";
+import { useDevLogin, useMe, usePasswordSignIn, useProviders, useUsernameAvailable } from "../api/queries";
+import { usernameProblem } from "../components/UsernamePicker";
 import { SITE } from "../legal/site";
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -18,6 +21,88 @@ const ERRORS: Record<string, string> = {
     "Sign-in did not complete. Please try again. If you opened PlayHub from inside another app (WhatsApp, Instagram…), open it in your browser instead.",
   cancelled: "Sign-in was cancelled. Pick an account whenever you're ready.",
 };
+
+/** Sign in, or create an account, with a one-word @username and a password. */
+function PasswordForm() {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const submit = usePasswordSignIn();
+  const cleaned = username.trim().replace(/^@/, "").toLowerCase();
+  const typedProblem = mode === "signup" && username.trim().length > 0 ? usernameProblem(username) : null;
+  const [debounced] = useDebouncedValue(cleaned, 350);
+  const availability = useUsernameAvailable(debounced, mode === "signup" && !usernameProblem(debounced));
+  const fields = submit.error instanceof ApiError ? submit.error.fields : {};
+  const nameError =
+    fields.username?.[0] ??
+    typedProblem ??
+    (mode === "signup" && debounced === cleaned && availability.data && !availability.data.available ? availability.data.reason : null);
+  const passwordError = fields.password?.[0];
+  const generalError = submit.error && !fields.username && !fields.password ? submit.error.message : null;
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit.mutate({ mode, username: cleaned, password, displayName: displayName.trim() || undefined });
+      }}
+    >
+      <Stack gap="sm">
+        <SegmentedControl
+          fullWidth
+          value={mode}
+          onChange={(v) => {
+            setMode(v as "signin" | "signup");
+            submit.reset();
+          }}
+          data={[
+            { value: "signin", label: "Sign in" },
+            { value: "signup", label: "Create account" },
+          ]}
+        />
+        <TextInput
+          label="Username"
+          leftSection="@"
+          value={username}
+          onChange={(e) => setUsername(e.currentTarget.value)}
+          error={nameError}
+          description={mode === "signup" ? "One word: letters, numbers and _ (3-20). Friends find you by it." : undefined}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+        />
+        {mode === "signup" && (
+          <TextInput
+            label="Display name (optional)"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.currentTarget.value)}
+            maxLength={24}
+            description="Shown in games and chat. Defaults to your username."
+          />
+        )}
+        <PasswordInput
+          label="Password"
+          value={password}
+          onChange={(e) => setPassword(e.currentTarget.value)}
+          error={passwordError}
+          description={mode === "signup" ? "At least 8 characters. There's no email reset, so keep it somewhere safe." : undefined}
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          required
+        />
+        <Button type="submit" loading={submit.isPending}>
+          {mode === "signup" ? "Create account" : "Sign in"}
+        </Button>
+        {generalError && (
+          <Text c="red" size="sm" role="alert">
+            {generalError}
+          </Text>
+        )}
+      </Stack>
+    </form>
+  );
+}
 
 /** Only same-site paths are allowed after sign-in. */
 function safeReturnUrl(value: string | null) {
@@ -43,7 +128,7 @@ export function LoginPage() {
           <div>
             <Title order={2}>Sign in</Title>
             <Text c="dimmed" size="sm">
-              Use an account you already have. We only keep your name, email and avatar.
+              Use an account you already have, or a username and password.
             </Text>
           </div>
 
@@ -68,7 +153,14 @@ export function LoginPage() {
             </Button>
           ))}
 
-          {providers && providers.providers.length === 0 && !providers.devLogin && (
+          {providers?.password && (
+            <>
+              {providers.providers.length > 0 && <Divider label="or with a username" labelPosition="center" />}
+              <PasswordForm />
+            </>
+          )}
+
+          {providers && providers.providers.length === 0 && !providers.devLogin && !providers.password && (
             <Alert color="yellow">No sign-in provider is configured on this server yet.</Alert>
           )}
 
