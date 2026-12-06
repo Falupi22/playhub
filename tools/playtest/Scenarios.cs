@@ -55,12 +55,12 @@ public sealed partial class Scenarios(Options options, Report report, AiBudget a
         var tableB = players.Skip(4).ToList();
         if (tableB.Count >= 2)
         {
-            await Task.WhenAll(BingoAsync(tableA, cycle), TwoPlayerGamesAsync(tableB, cycle));
+            await Task.WhenAll(BingoWithBotsAsync(tableA, cycle), TwoPlayerGamesAsync(tableB, cycle));
             await Task.WhenAll(StoryDuelAsync(tableA, cycle), TwentyQuestionsAsync(tableB, cycle));
         }
         else
         {
-            await BingoAsync(tableA, cycle);
+            await BingoWithBotsAsync(tableA, cycle);
             await TwoPlayerGamesAsync(tableA.Take(Math.Min(3, tableA.Count)).ToList(), cycle);
             await StoryDuelAsync(tableA, cycle);
             await TwentyQuestionsAsync(tableA.Take(2).ToList(), cycle);
@@ -153,11 +153,46 @@ public sealed partial class Scenarios(Options options, Report report, AiBudget a
                 TimeSpan.FromSeconds(15), $"\"{botName} is typing\"");
             var reply = await p.WaitForChatAsync(m => IsFrom(m, botId) && m.GetProperty("_receivedAt").GetDateTimeOffset() >= sent,
                 TimeSpan.FromSeconds(40), $"a reply from {botName}");
+            _mentionReplies.AddOrUpdate(p.Username, 1, (_, n) => n + 1);
             var ms = (reply.GetProperty("_receivedAt").GetDateTimeOffset() - sent).TotalMilliseconds;
             report.Delay("bot reply", ms);
             return $"\"{Player.Trim(reply.GetProperty("text").GetString()!)}\" after {ms / 1000:0.0}s";
         });
     }
+
+    /// <summary>
+    /// Bots also comment on game events on their own (a won round, a hit), and each comment is an AI call. A bot game first
+    /// reserves an estimate from the AI limit (and is skipped if it doesn't fit), then counts the comments that really came.
+    /// </summary>
+    private async Task WithBotCommentsAsync(string area, string what, Player watcher, int reserve, Func<Task> game, Func<Task>? withoutBots = null)
+    {
+        if (!ai.TryUse("bot comments", reserve))
+        {
+            report.Add(area, what, Outcome.Skip, $"AI limit ({ai.Used}/{ai.Limit}) leaves no room for bot comments: skipped to save API usage"
+                + (withoutBots is null ? "" : "; playing without bots instead"));
+            if (withoutBots is not null) await withoutBots();
+            return;
+        }
+        var since = DateTimeOffset.UtcNow;
+        try
+        {
+            await game();
+        }
+        finally
+        {
+            var bots = watcher.SeenBotIds;
+            var lines = watcher.ChatSince(since).Count(m => m.GetProperty("userId").ValueKind == JsonValueKind.String && bots.Contains(m.GetProperty("userId").GetGuid()));
+            var replies = _mentionReplies.TryRemove(watcher.Username, out var n) ? n : 0;
+            ai.Settle("bot comments", reserve, Math.Max(0, lines - replies));
+        }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _mentionReplies = new();
+
+    // Reserved AI calls for bots' own comments, from what local runs showed per game.
+    private Task BingoWithBotsAsync(List<Player> table, int cycle) =>
+        WithBotCommentsAsync("Bingo", "the Bingo game with bots", table[Math.Min(1, table.Count - 1)], reserve: 4,
+            () => BingoAsync(table, cycle, withBots: true), withoutBots: () => BingoAsync(table, cycle, withBots: false));
 
     // ================================================================== history, stats, leaderboard
     private async Task StatsAsync()

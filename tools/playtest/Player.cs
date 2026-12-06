@@ -46,16 +46,29 @@ public sealed class Player : IAsyncDisposable
 
     public HubConnection Hub => _hub ?? throw new InvalidOperationException("Not connected.");
 
+    private readonly HashSet<Guid> _botIds = [];
+    /// <summary>Every bot seen in this player's rooms, to tell bot chat lines apart.</summary>
+    public HashSet<Guid> SeenBotIds { get { lock (_gate) return [.. _botIds]; } }
+
+    private void NoteBots(JsonElement room)
+    {
+        foreach (var m in room.GetProperty("members").EnumerateArray())
+            if (m.GetProperty("isBot").GetBoolean()) _botIds.Add(m.GetProperty("userId").GetGuid());
+    }
+
     /// <summary>Creating or joining a room returns its state directly; later changes arrive as RoomUpdated.</summary>
     public void Accept(JsonElement room)
     {
         var v = room.GetProperty("version").GetInt64();
         lock (_gate)
+        {
+            NoteBots(room);
             if (_snapshot is not { } current || current.GetProperty("code").GetString() != room.GetProperty("code").GetString() || v >= _snapshotVersion)
             {
                 _snapshot = room.Clone();
                 _snapshotVersion = v;
             }
+        }
     }
     public JsonElement? Snapshot { get { lock (_gate) return _snapshot; } }
 
@@ -94,7 +107,11 @@ public sealed class Player : IAsyncDisposable
         _hub.On<JsonElement>("RoomUpdated", s =>
         {
             var v = s.GetProperty("version").GetInt64();
-            lock (_gate) if (v >= _snapshotVersion || s.GetProperty("code").GetString() != _snapshot?.GetProperty("code").GetString()) { _snapshot = s.Clone(); _snapshotVersion = v; }
+            lock (_gate)
+            {
+                NoteBots(s);
+                if (v >= _snapshotVersion || s.GetProperty("code").GetString() != _snapshot?.GetProperty("code").GetString()) { _snapshot = s.Clone(); _snapshotVersion = v; }
+            }
         });
         _hub.On<JsonElement>("ChatMessage", m => { lock (_gate) _chat.Add(Stamp(m)); });
         _hub.On<JsonElement>("DirectMessage", m => { lock (_gate) _dms.Add(Stamp(m)); });

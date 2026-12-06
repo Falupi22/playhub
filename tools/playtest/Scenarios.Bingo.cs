@@ -6,7 +6,7 @@ namespace PlayHub.PlayTest;
 /// <summary>Bingo: a password room, a party invite, bots, a theme, everyone marking and claiming, a podium.</summary>
 public sealed partial class Scenarios
 {
-    private async Task BingoAsync(List<Player> table, int cycle)
+    private async Task BingoAsync(List<Player> table, int cycle, bool withBots)
     {
         const string Area = "Bingo";
         var leader = table[0];
@@ -41,7 +41,7 @@ public sealed partial class Scenarios
                 });
             }
 
-            await report.Step(Area, "a guest can't start; the leader adds 3 bots and kicks one", async () =>
+            await report.Step(Area, withBots ? "a guest can't start; the leader adds 3 bots and kicks one" : "a guest can't start the game", async () =>
             {
                 if (guests.Count > 0)
                 {
@@ -50,6 +50,7 @@ public sealed partial class Scenarios
                     catch (HubException) { /* expected */ }
                     if (started) throw new PlayTestException("a guest started the game");
                 }
+                if (!withBots) return "refused";
                 for (var i = 0; i < 3; i++) await leader.Hub.InvokeAsync("AddBot", "Medium");
                 var snap = await leader.WaitForSnapshotAsync(s => Bots(s) == 3, Short, "3 bots");
                 var kicked = snap.GetProperty("members").EnumerateArray().Last(m => m.GetProperty("isBot").GetBoolean()).GetProperty("userId").GetGuid();
@@ -63,7 +64,7 @@ public sealed partial class Scenarios
             await report.Step(Area, "the leader picks a theme and the words are ready", async () =>
             {
                 string theme;
-                if (cycle == 1 && ai.TryUse("bingo theme"))
+                if (cycle == 1 && withBots && ai.TryUse("bingo theme"))
                 {
                     theme = "Things on a pirate ship";
                 }

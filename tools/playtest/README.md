@@ -33,18 +33,30 @@ dotnet run -- --url http://localhost:5317 --players 7 --cycles 1 --ai-calls 60
 1. **Deploy first:** the live site must have the username + password sign-in (`Auth__PasswordLogin` is on by default).
 2. **Run one cycle:**
    ```
-   dotnet run -- --url https://playhub-tf.up.railway.app --players 7 --cycles 1 --ai-calls 20 --cleanup
+   dotnet run -- --url https://playhub-tf.up.railway.app --players 7 --cycles 1 --ai-calls 10 --cleanup
    ```
    It asks before touching a non-local site; `--yes` skips the question.
 
-**Cost control:** `--ai-calls` caps every action that makes the server call Claude:
-- a bot chat reply, 1 call;
-- a 20 Questions question or guess, 1 call each;
-- a Story Duel game, 6 calls;
-- a coach hint, 1 call;
-- a custom Bingo theme, 1 call.
+**Cost control:** `--ai-calls` (default 10) caps every Claude call the run causes:
 
-One full cycle needs about 17. With Claude Haiku 5.5 ($0.10 / $0.50 per million input / output tokens) each call costs a small fraction of a cent, so 20 calls cost about 1–2 cents. When the limit is reached, the AI steps are skipped and marked "skipped" in the report. The server's own daily and monthly caps (`Ai__DailyBudgetUsd`, `Ai__MonthlyBudgetUsd`) still apply on top.
+| What | Calls |
+|---|---|
+| A bot answering a chat message | 1 |
+| Bots' own comments during a game (a won round, a hit) | counted as they happen; a bot game first reserves an estimate (Bingo 4, Tic Tac Toe 3, Backgammon 10) and is skipped if it doesn't fit |
+| A 20 Questions question or guess | 1 each |
+| A Story Duel game | 6 |
+| A Backgammon coach hint | 1 |
+| A custom Bingo theme | 1 |
+
+What doesn't fit is skipped and marked "skipped" in the report, which also shows how many calls were used. Bingo still runs without bots.
+
+| `--ai-calls` | What runs | Approximate cost with Claude Haiku 5.5 |
+|---|---|---|
+| `0` | Everything without AI: friends, chats, party, Bingo without bots, Tic Tac Toe and Backgammon between players | $0 |
+| `10` (default) | Plus Bingo and Tic Tac Toe with bots, and talking to bots | under 1 cent |
+| `40` | Plus Backgammon against a bot, Story Duel and 20 Questions | about 1–2 cents |
+
+Each call is a short prompt to Claude Haiku 5.5 ($0.10 / $0.50 per million input / output tokens). On top of that, the server's own daily and monthly caps (`Ai__DailyBudgetUsd`, `Ai__MonthlyBudgetUsd`) stop all AI use when reached. For a test run you can lower the daily cap in Railway first, for example to `0.05`.
 
 **Test accounts:**
 - **Names and passwords:** the accounts are `@pt_ana` … `@pt_gil`, shown as "Ana (test)" and so on. Passwords are generated once and kept in `playtest-accounts.<host>.json` in this folder. That file is ignored by git; keep it private.

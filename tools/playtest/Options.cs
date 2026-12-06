@@ -6,7 +6,7 @@ public sealed class Options
     public int Players { get; init; } = 7;
     public double Minutes { get; init; }
     public int Cycles { get; init; } = 1;
-    public int AiCalls { get; init; } = 25;
+    public int AiCalls { get; init; } = 10;
     public string Prefix { get; init; } = "pt";
     public string AccountsFile { get; init; } = "playtest-accounts.json";
     public string ReportFile { get; init; } = Path.Combine("reports", $"playtest-{DateTime.Now:yyyyMMdd-HHmm}.md");
@@ -25,7 +25,8 @@ public sealed class Options
           --players <2-7>      simulated players (default 7)
           --cycles <n>         how many rounds of the whole scenario (default 1)
           --minutes <m>        keep repeating cycles for this long (overrides --cycles)
-          --ai-calls <n>       most actions that make the server call the AI model (default 25)
+          --ai-calls <n>       most AI model calls the run may cause, bots' own comments included (default 10;
+                               0 = no AI at all: the AI games, bot games and bot chat are skipped)
           --prefix <word>      username prefix; accounts are @<prefix>_ana, @<prefix>_ben, ... (default pt)
           --accounts <file>    where generated passwords are kept between runs (default playtest-accounts.json)
           --report <file>      Markdown report path (default reports/playtest-<time>.md)
@@ -50,7 +51,7 @@ public sealed class Options
             Players = Math.Clamp(int.Parse(Get("--players") ?? "7"), 2, 7),
             Cycles = Math.Max(1, int.Parse(Get("--cycles") ?? "1")),
             Minutes = double.Parse(Get("--minutes") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
-            AiCalls = Math.Max(0, int.Parse(Get("--ai-calls") ?? "25")),
+            AiCalls = Math.Max(0, int.Parse(Get("--ai-calls") ?? "10")),
             Prefix = prefix,
             AccountsFile = Get("--accounts") ?? (url.IsLoopback ? "playtest-accounts.local.json" : $"playtest-accounts.{url.Host}.json"),
             ReportFile = Get("--report") ?? Path.Combine("reports", $"playtest-{(url.IsLoopback ? "local" : url.Host)}-{DateTime.Now:yyyyMMdd-HHmm}.md"),

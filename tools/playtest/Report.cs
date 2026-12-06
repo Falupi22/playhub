@@ -135,6 +135,13 @@ public sealed class AiBudget(int limit)
         }
     }
 
+    /// <summary>Replaces a reservation with the number of calls that actually happened (never below zero).</summary>
+    public void Settle(string kind, int reserved, int actual)
+    {
+        Interlocked.Add(ref _used, actual - reserved);
+        ByKind.AddOrUpdate(kind, actual, (_, n) => n - reserved + actual);
+    }
+
     public void Use(string kind, int calls = 1)
     {
         if (!TryUse(kind, calls)) throw new SkipException($"AI limit reached ({Used}/{Limit}): skipped to save API usage");

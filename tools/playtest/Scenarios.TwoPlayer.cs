@@ -12,11 +12,11 @@ public sealed partial class Scenarios
         var b = table.Count > 1 ? table[1] : null;
         var c = table.Count > 2 ? table[2] : a;
         if (b is not null) await TicTacToeAsync(a, b, cycle);
-        var parallel = new List<Task> { TicTacToeVsBotAsync(c, cycle) };
+        var parallel = new List<Task> { WithBotCommentsAsync("Tic Tac Toe", $"{c.Username} plays a bot", c, reserve: 3, () => TicTacToeVsBotAsync(c, cycle)) };
         if (b is not null && c != a) parallel.Add(BackgammonAsync(a, b, vsBot: false, cycle));
         await Task.WhenAll(parallel);
         if (b is not null && c == a) await BackgammonAsync(a, b, vsBot: false, cycle);
-        await BackgammonAsync(c, null, vsBot: true, cycle);
+        await WithBotCommentsAsync("Backgammon", $"{c.Username} plays a bot", c, reserve: 10, () => BackgammonAsync(c, null, vsBot: true, cycle));
     }
 
     // ------------------------------------------------------------------ Tic Tac Toe
